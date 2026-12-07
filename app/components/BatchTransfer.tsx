@@ -13,6 +13,10 @@ import {
 import { extractContractErrorMessage } from "./contract-interaction-utils";
 
 const BATCH_TRANSFER_CONTRACTS: Record<number, { name: string; address: string }> = {
+  56: {
+    name: "BSC 主网",
+    address: "0x35b3AF3a116403Ad6613d0a448AE4FE80894f545",
+  },
   97: {
     name: "BSC Testnet",
     address: "0x3b94A2aCAB8544B5d6cc11C0E18dAE2Df845E74A",
@@ -23,7 +27,7 @@ const BATCH_TRANSFER_CONTRACTS: Record<number, { name: string; address: string }
   },
 };
 const SUPPORTED_CHAIN_REQUIRED_MESSAGE =
-  "请先切换到 BSC Testnet 或 Robinhood Testnet 后再授权或发起批量转账";
+  "请先切换到 BSC 主网、BSC Testnet 或 Robinhood Testnet 后再授权或发起批量转账";
 
 const BATCH_TRANSFER_ABI = [
   "function batchTransferEth(address[] receivers,uint256 amount) payable",
@@ -49,9 +53,6 @@ const ASSET_OPTIONS: Array<{ label: string; value: BatchTransferAssetType }> = [
   { label: "ERC721", value: "erc721" },
 ];
 
-const shortAddress = (address: string) =>
-  address ? `${address.slice(0, 6)}...${address.slice(-4)}` : "";
-
 const formatBigintValue = (value: bigint, decimals: number) => {
   try {
     return formatUnits(value, decimals);
@@ -63,7 +64,7 @@ const formatBigintValue = (value: bigint, decimals: number) => {
 type ApprovalStatus = "idle" | "checking" | "approved" | "not-approved";
 
 const BatchTransfer = () => {
-  const { provider, injected, account, networkName, chainId, openWalletModal } =
+  const { provider, injected, account, networkName, nativeCurrencySymbol, chainId, openWalletModal } =
     useWallet();
   const [assetType, setAssetType] = useState<BatchTransferAssetType>("eth");
   const [amountMode, setAmountMode] = useState<BatchTransferAmountMode>("equal");
@@ -367,7 +368,7 @@ const BatchTransfer = () => {
   };
 
   const unitLabel =
-    assetType === "eth" ? "ETH" : assetType === "erc20" ? "Token" : "Token ID";
+    assetType === "eth" ? nativeCurrencySymbol : assetType === "erc20" ? "Token" : "Token ID";
   const requiresApproval = assetType !== "eth";
   const canSend =
     Boolean(preview.request) &&
@@ -390,7 +391,7 @@ const BatchTransfer = () => {
           批量转账
         </h1>
         <p className="max-w-2xl text-sm text-slate-600 md:text-base">
-          使用 BSC Testnet 或 Robinhood Testnet BatchTransfer 合约批量发送 ETH、ERC20 或 ERC721。
+          使用 BSC 主网、BSC Testnet 或 Robinhood Testnet BatchTransfer 合约批量发送原生币（BNB / ETH）、ERC20 或 ERC721。
           ERC20 与 ERC721 发送前需先授权该合约转出你的资产。
         </p>
       </div>
@@ -400,38 +401,38 @@ const BatchTransfer = () => {
           <div>
             <h2 className="text-lg font-semibold text-slate-900">合约与钱包</h2>
             <p className="mt-1 text-sm text-slate-500">
-              {deployment ? `当前使用 ${deployment.name} 已部署合约。` : "请连接钱包并切换到 BSC Testnet 或 Robinhood Testnet。"}
+              {deployment ? `当前使用 ${deployment.name} 已部署合约。` : "请连接钱包并切换到 BSC 主网、BSC Testnet 或 Robinhood Testnet。"}
             </p>
           </div>
           {chainId !== null && !isExpectedChain && (
             <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
-              当前网络暂不支持，请切换到 BSC Testnet 或 Robinhood Testnet
+              当前网络暂不支持，请切换到 BSC 主网、BSC Testnet 或 Robinhood Testnet
             </span>
           )}
         </div>
 
         <div className="grid gap-4 md:grid-cols-3">
-          <div>
+          <div className="min-w-0">
             <label className="mb-2 block text-sm font-medium text-slate-700">
               BatchTransfer
             </label>
             <button
               type="button"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-left text-sm font-semibold text-slate-700 transition hover:border-slate-300"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-left text-sm font-semibold break-all whitespace-normal text-slate-700 transition hover:border-slate-300"
               onClick={handleCopyContract}
               disabled={!isExpectedChain}
               title="复制合约地址"
             >
-              {shortAddress(batchTransferAddress) || "请切换到支持的网络"}
+              {batchTransferAddress || "请切换到支持的网络"}
             </button>
           </div>
-          <div>
+          <div className="min-w-0">
             <label className="mb-2 block text-sm font-medium text-slate-700">
               当前钱包
             </label>
             <button
               type="button"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-left text-sm text-slate-600 transition hover:border-slate-300"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-left text-sm break-all whitespace-normal text-slate-600 transition hover:border-slate-300"
               onClick={openWalletModal}
             >
               {account || "连接钱包"}
@@ -465,7 +466,7 @@ const BatchTransfer = () => {
                   }`}
                   onClick={() => handleAssetTypeChange(item.value)}
                 >
-                  {item.label}
+                  {item.value === "eth" ? nativeCurrencySymbol : item.label}
                 </button>
               );
             })}
