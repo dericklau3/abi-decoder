@@ -91,14 +91,14 @@ export default function ProxyHistory({ rpcUrl, proxyInput, mode, onCopy, copyMes
   );
 
   return (
-    <section className="fade-up-delay rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+    <section className="fade-up-delay rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="text-lg font-semibold text-slate-900">Impl 历史</h2>
           <p className="mt-1 text-sm text-slate-500">使用上方 RPC、Proxy 地址和代理类型，查询部署初始化及历次实现变更。</p>
         </div>
         <button type="button" onClick={isLoading ? cancel : query}
-          className="shrink-0 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800">
+          className="shrink-0 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-800">
           {isLoading ? "取消查询" : "查询 Impl 历史"}
         </button>
       </div>
@@ -142,7 +142,7 @@ export default function ProxyHistory({ rpcUrl, proxyInput, mode, onCopy, copyMes
           <ul className="mt-2 list-disc space-y-1 pl-5">{result.warnings.map(warning => <li className="break-words" key={warning}>{warning}</li>)}</ul>
         </div>}
         {result.rows.length === 0 ? <p className="mt-5 text-sm text-slate-500">未找到可展示的标准实现变更记录。</p> :
-          <div className="mt-5 overflow-x-auto rounded-2xl border border-slate-200">
+          <div className="mt-5 overflow-x-auto rounded-lg border border-slate-200">
             <table className="w-full min-w-[900px] table-fixed text-left text-sm">
               <thead className="bg-slate-50 text-slate-600"><tr>
                 <th scope="col" className="w-[170px] px-4 py-3">生效时间（UTC+8）</th>

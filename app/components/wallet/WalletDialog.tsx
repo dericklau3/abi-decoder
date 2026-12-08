@@ -15,10 +15,14 @@ export function WalletDialog({ open, onClose }: { open: boolean; onClose: () => 
   const busy = connecting || switching;
 
   useEffect(() => {
-    if (open) {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (open && !dialog.open) {
       setError("");
-      ref.current?.showModal();
-    } else ref.current?.close();
+      dialog.showModal();
+    } else if (!open && dialog.open) {
+      dialog.close();
+    }
   }, [open]);
 
   async function run(action: () => Promise<unknown>) {
@@ -32,7 +36,20 @@ export function WalletDialog({ open, onClose }: { open: boolean; onClose: () => 
   }
 
   return (
-    <dialog ref={ref} onCancel={onClose} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }} aria-labelledby="wallet-dialog-title" className="w-[calc(100%-2rem)] max-w-md rounded-3xl bg-white p-6 text-slate-800 shadow-2xl backdrop:bg-slate-900/30">
+    <dialog
+      ref={ref}
+      className="wallet-dialog"
+      aria-labelledby="wallet-dialog-title"
+      onCancel={(event) => { event.preventDefault(); onClose(); }}
+      onClick={(event) => {
+        if (event.target !== event.currentTarget) return;
+        const bounds = event.currentTarget.getBoundingClientRect();
+        // Native dialogs send backdrop clicks to the dialog itself, as they do padding clicks.
+        if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) {
+          onClose();
+        }
+      }}
+    >
       <div className="mb-4 flex items-center justify-between">
         <h2 id="wallet-dialog-title" className="text-lg font-semibold">{account.isConnected ? "钱包与网络" : "连接钱包"}</h2>
         <button type="button" onClick={onClose} aria-label="关闭钱包弹窗" className="rounded-lg px-3 py-1 hover:bg-slate-100">✕</button>

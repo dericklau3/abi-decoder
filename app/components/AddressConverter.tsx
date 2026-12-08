@@ -21,6 +21,7 @@ import {
 } from "./address-converter-utils";
 
 const AddressConverter = () => {
+  const [category, setCategory] = useState("address");
   const [addressInput, setAddressInput] = useState("");
   const [checksumAddress, setChecksumAddress] = useState("");
   const [solidityAddress, setSolidityAddress] = useState("");
@@ -366,10 +367,10 @@ const AddressConverter = () => {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-6 py-10">
-      <div className="fade-up space-y-3">
+    <div className="tool-page">
+      <div className="tool-heading">
         <span className="text-xs uppercase tracking-[0.35em] text-slate-500">
-          EVM Toolkit
+          Chainbox
         </span>
         <h1 className="text-3xl font-semibold text-slate-900 md:text-4xl">
           转换
@@ -379,7 +380,10 @@ const AddressConverter = () => {
         </p>
       </div>
 
-      <section className="fade-up-delay rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+      <div className="conversion-categories" role="group" aria-label="转换类型">
+        {[{"id": "address", "label": "地址"}, {"id": "bytes", "label": "Bytes / String"}, {"id": "bytes32", "label": "Bytes32"}, {"id": "base64", "label": "Base64"}, {"id": "number", "label": "进制"}, {"id": "tron", "label": "Tron / EVM"}].map((item) => <button key={item.id} type="button" aria-pressed={category === item.id} onClick={() => setCategory(item.id)}>{item.label}</button>)}
+      </div>
+      <section hidden={category !== "address"} className="fade-up-delay rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold text-slate-900">地址转换</h2>
           <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-500">
@@ -403,7 +407,7 @@ const AddressConverter = () => {
           </div>
         </div>
         {addressError && (
-          <div className="mt-4 rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          <div className="mt-4 rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
             {addressError}
           </div>
         )}
@@ -480,7 +484,7 @@ const AddressConverter = () => {
         )}
       </section>
 
-      <section className="fade-up-delay rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+      <section hidden={category !== "bytes"} className="fade-up-delay rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold text-slate-900">Bytes 转 String</h2>
           <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-500">
@@ -540,13 +544,13 @@ const AddressConverter = () => {
           </div>
         </div>
         {bytesError && (
-          <div className="mt-4 rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          <div className="mt-4 rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
             {bytesError}
           </div>
         )}
       </section>
 
-      <section className="fade-up-delay rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+      <section hidden={category !== "bytes32"} className="fade-up-delay rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold text-slate-900">
             bytes32 与 number / text / address 互转
@@ -637,7 +641,7 @@ const AddressConverter = () => {
             </div>
           </div>
           {(bytes32FromNumberError || bytes32ToNumberError) && (
-            <div className="rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+            <div className="rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
               {bytes32FromNumberError || bytes32ToNumberError}
             </div>
           )}
@@ -720,7 +724,7 @@ const AddressConverter = () => {
             </div>
           </div>
           {(bytes32FromTextError || bytes32ToTextError) && (
-            <div className="rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+            <div className="rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
               {bytes32FromTextError || bytes32ToTextError}
             </div>
           )}
@@ -804,7 +808,7 @@ const AddressConverter = () => {
             </div>
           </div>
           {(bytes32FromAddressError || bytes32ToAddressError) && (
-            <div className="rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+            <div className="rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
               {bytes32FromAddressError || bytes32ToAddressError}
             </div>
           )}
@@ -815,7 +819,7 @@ const AddressConverter = () => {
         )}
       </section>
 
-      <section className="fade-up-delay rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+      <section hidden={category !== "base64"} className="fade-up-delay rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold text-slate-900">Base64 编码 / 解码</h2>
           <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-500">
@@ -876,7 +880,7 @@ const AddressConverter = () => {
               </div>
             </div>
             {base64EncodeError && (
-              <div className="rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+              <div className="rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
                 {base64EncodeError}
               </div>
             )}
@@ -934,7 +938,7 @@ const AddressConverter = () => {
               </div>
             </div>
             {base64DecodeError && (
-              <div className="rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+              <div className="rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
                 {base64DecodeError}
               </div>
             )}
@@ -942,7 +946,7 @@ const AddressConverter = () => {
         </div>
       </section>
 
-      <section className="fade-up-delay rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+      <section hidden={category !== "number"} className="fade-up-delay rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold text-slate-900">十进制 / 16 进制互转</h2>
           <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-500">
@@ -1005,7 +1009,7 @@ const AddressConverter = () => {
               </div>
             </div>
             {decimalToHexError && (
-              <div className="rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+              <div className="rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
                 {decimalToHexError}
               </div>
             )}
@@ -1064,7 +1068,7 @@ const AddressConverter = () => {
               </div>
             </div>
             {hexToDecimalError && (
-              <div className="rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+              <div className="rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
                 {hexToDecimalError}
               </div>
             )}
@@ -1072,7 +1076,7 @@ const AddressConverter = () => {
         </div>
       </section>
 
-      <section className="fade-up-delay rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+      <section hidden={category !== "tron"} className="fade-up-delay rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold text-slate-900">
             Tron / EVM 地址互转
@@ -1136,7 +1140,7 @@ const AddressConverter = () => {
               </div>
             </div>
             {tronToEvmError && (
-              <div className="rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+              <div className="rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
                 {tronToEvmError}
               </div>
             )}
@@ -1195,7 +1199,7 @@ const AddressConverter = () => {
               </div>
             </div>
             {evmToTronError && (
-              <div className="rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+              <div className="rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
                 {evmToTronError}
               </div>
             )}

@@ -89,10 +89,10 @@ const ContractAddressCalculator = () => {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-6 py-10">
-      <div className="fade-up space-y-3">
+    <div className="tool-page">
+      <div className="tool-heading">
         <span className="text-xs uppercase tracking-[0.35em] text-slate-500">
-          EVM Toolkit
+          Chainbox
         </span>
         <h1 className="text-3xl font-semibold text-slate-900 md:text-4xl">
           合约地址计算
@@ -102,7 +102,7 @@ const ContractAddressCalculator = () => {
         </p>
       </div>
 
-      <section className="fade-up-delay rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+      <section className="fade-up-delay rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold text-slate-900">CREATE 合约地址</h2>
           <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-500">
@@ -146,7 +146,7 @@ const ContractAddressCalculator = () => {
         </div>
 
         {(addressError || nonceError) && (
-          <div className="mt-4 rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          <div className="mt-4 rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
             {addressError || nonceError}
           </div>
         )}

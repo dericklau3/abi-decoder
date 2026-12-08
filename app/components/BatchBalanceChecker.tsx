@@ -210,10 +210,10 @@ const BatchBalanceChecker = () => {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-6 py-10">
-      <div className="fade-up space-y-3">
+    <div className="tool-page">
+      <div className="tool-heading">
         <span className="text-xs uppercase tracking-[0.35em] text-slate-500">
-          EVM Toolkit
+          Chainbox
         </span>
         <h1 className="text-3xl font-semibold text-slate-900 md:text-4xl">
           批量查余额
@@ -223,7 +223,7 @@ const BatchBalanceChecker = () => {
         </p>
       </div>
 
-      <section className="fade-up-delay rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+      <section className="fade-up-delay rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">查询网络</h2>
@@ -250,7 +250,7 @@ const BatchBalanceChecker = () => {
               type="button"
               className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${
                 assetType === item.value
-                  ? "border-slate-900 bg-slate-900 text-white"
+                  ? "border-emerald-700 bg-emerald-700 text-white"
                   : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
               }`}
               onClick={() => {
@@ -312,7 +312,7 @@ const BatchBalanceChecker = () => {
           </div>
           <button
             type="button"
-            className="rounded-xl bg-slate-900 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-300"
+            className="rounded-xl bg-emerald-700 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-slate-300"
             onClick={handleQuery}
             disabled={isQuerying}
           >
@@ -327,7 +327,7 @@ const BatchBalanceChecker = () => {
         )}
       </section>
 
-      <section className="fade-up-delay rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+      <section className="fade-up-delay rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">查询结果</h2>
@@ -352,7 +352,7 @@ const BatchBalanceChecker = () => {
           </div>
         )}
 
-        <div className="overflow-hidden rounded-2xl border border-slate-200">
+        <div className="overflow-hidden rounded-lg border border-slate-200">
           <div className="grid grid-cols-[80px_minmax(0,1fr)_minmax(160px,220px)] bg-slate-50 px-4 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
             <span>#</span>
             <span>Address</span>

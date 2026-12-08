@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Interface, type ParamType } from 'ethers';
 import { decodeDeployData } from 'viem';
+import { decodeTransactionInput } from './transaction-decoder-utils';
 import { normalizeSavedAbiList, type SavedAbi } from './abi-manager-utils';
 import { roughDecodeCalldata, type RoughDecodedCallData } from './transaction-rough-decoder-utils';
 
@@ -114,7 +115,14 @@ const TransactionDecoder = () => {
     }
   }, []);
 
+  const selectDecodePanel = (panel: typeof activePanel) => {
+    setActivePanel(panel);
+    setError('');
+  };
+
   const handleSelectAbi = (indexValue: string) => {
+    setDecodedData(null);
+    setError('');
     if (!indexValue) {
       setSelectedAbiIndex(null);
       setAbi('');
@@ -132,22 +140,18 @@ const TransactionDecoder = () => {
   };
 
   const decodeTransaction = () => {
+    setError('');
+    setDecodedData(null);
     try {
-      setError('');
       if (!abi.trim()) {
         setError('请先选择 ABI');
         return;
       }
-      const iface = new Interface(JSON.parse(abi));
-      const decoded = iface.parseTransaction({ data: txData });
-      
-      if (!decoded) {
-        setError('无法解析交易数据');
-        return;
-      }
-
+      const decoded = decodeTransactionInput({
+        abi: JSON.parse(abi), data: txData,
+      });
       setDecodedData({
-        name: decoded.name,
+        name: decoded.fragment.name,
         signature: decoded.fragment.format('full'),
         args: formatDecodedParams(decoded.fragment.inputs, decoded.args),
       });
@@ -304,10 +308,10 @@ const TransactionDecoder = () => {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-6 py-10">
-      <div className="fade-up space-y-3">
+    <div className="tool-page">
+      <div className="tool-heading">
         <span className="text-xs uppercase tracking-[0.35em] text-slate-500">
-          EVM Toolkit
+          Chainbox
         </span>
         <h1 className="text-3xl font-semibold text-slate-900 md:text-4xl">
           交易解析与 Constructor 解码
@@ -319,7 +323,7 @@ const TransactionDecoder = () => {
       </div>
 
       <div className="fade-up-delay space-y-6">
-        <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-lg font-semibold text-slate-900">选择已保存 ABI</h2>
             <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-500">
@@ -327,7 +331,7 @@ const TransactionDecoder = () => {
             </span>
           </div>
           {savedAbis.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-6 text-sm text-slate-500">
+            <div className="rounded-lg border border-dashed border-slate-200 px-4 py-6 text-sm text-slate-500">
               暂无 ABI，请先前往 ABI 管理页面添加。
             </div>
           ) : (
@@ -363,27 +367,27 @@ const TransactionDecoder = () => {
           )}
         </section>
 
-        <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-semibold text-slate-900">解析面板</h2>
             <div className="flex flex-wrap gap-2">
                 <button
                   className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
                     activePanel === 'tx'
-                      ? 'bg-slate-900 text-white'
+                      ? 'bg-emerald-700 text-white'
                       : 'border border-slate-200 bg-white text-slate-500 hover:border-slate-300'
                   }`}
-                  onClick={() => setActivePanel('tx')}
+                  onClick={() => selectDecodePanel('tx')}
                 >
                   交易解析
                 </button>
                 <button
                   className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
                     activePanel === 'event'
-                      ? 'bg-indigo-600 text-white'
+                      ? 'bg-emerald-700 text-white'
                       : 'border border-slate-200 bg-white text-slate-500 hover:border-slate-300'
                   }`}
-                  onClick={() => setActivePanel('event')}
+                  onClick={() => selectDecodePanel('event')}
                 >
                   事件解析
                 </button>
@@ -393,17 +397,17 @@ const TransactionDecoder = () => {
                       ? 'bg-emerald-600 text-white'
                       : 'border border-slate-200 bg-white text-slate-500 hover:border-slate-300'
                   }`}
-                  onClick={() => setActivePanel('constructor')}
+                  onClick={() => selectDecodePanel('constructor')}
                 >
                   Constructor
                 </button>
                 <button
                   className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
                     activePanel === 'rough'
-                      ? 'bg-cyan-700 text-white'
+                      ? 'bg-emerald-700 text-white'
                       : 'border border-slate-200 bg-white text-slate-500 hover:border-slate-300'
                   }`}
-                  onClick={() => setActivePanel('rough')}
+                  onClick={() => selectDecodePanel('rough')}
                 >
                   无 ABI 粗解码
                 </button>
@@ -413,25 +417,28 @@ const TransactionDecoder = () => {
             {activePanel === 'tx' && (
               <div className="mt-6 space-y-6">
                 <div>
-                  <label className="mb-2 block text-sm font-medium text-slate-700">data</label>
-                  <input
-                    type="text"
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm focus:border-slate-400 focus:outline-none"
+                  <label htmlFor="transaction-data" className="mb-2 block text-sm font-medium text-slate-700">Calldata</label>
+                  <textarea
+                    id="transaction-data"
+                    rows={3}
+                    className="w-full resize-y rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs text-slate-700 shadow-sm focus:border-slate-400 focus:outline-none"
                     value={txData}
-                    onChange={(e) => setTxData(e.target.value)}
+                    onChange={(e) => { setTxData(e.target.value); setDecodedData(null); setError(''); }}
+                    onInput={(e) => { setTxData(e.currentTarget.value); setDecodedData(null); setError(''); }}
                     placeholder="请输入交易数据 (0x...)"
+                    spellCheck={false}
                   />
                 </div>
                 <div className="flex flex-wrap gap-3">
                   <div>
                     <p className="text-xs text-slate-500">
-                      根据 ABI 自动匹配 selector 并解析，无需额外填写函数名。
+                      粘贴包含函数 Selector 的完整 Calldata，根据 ABI 自动匹配函数并解析参数。
                     </p>
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-3">
                   <button
-                    className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-slate-800"
+                    className="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-emerald-800"
                     onClick={decodeTransaction}
                   >
                     解析交易
@@ -524,7 +531,7 @@ const TransactionDecoder = () => {
                   />
                 </div>
                 <p className="text-xs text-slate-500">
-                  不依赖 ABI，仅按 selector、32-byte word、address、uint256、动态偏移、address[] 与 struct{} 候选进行拆分。
+                  不依赖 ABI，仅按 selector、32-byte word、address、uint256、动态偏移、address[] 等候选进行拆分。
                 </p>
                 <div className="flex flex-wrap gap-3">
                   <button
@@ -545,13 +552,13 @@ const TransactionDecoder = () => {
           </section>
 
           {error && (
-            <div className="rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700 shadow-sm">
+            <div className="rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700 shadow-sm">
               {error}
             </div>
           )}
 
           {activePanel === 'tx' && decodedData && (
-            <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+            <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
               <h3 className="text-base font-semibold text-slate-900">交易解析结果</h3>
               <div className="mt-4 space-y-2 text-sm text-slate-700">
                 <p>函数名称: {decodedData.name}</p>
@@ -559,7 +566,7 @@ const TransactionDecoder = () => {
               </div>
               <div className="mt-4">
                 <p className="text-sm font-medium text-slate-700">参数</p>
-                <pre className="mt-2 max-h-64 overflow-auto rounded-2xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700">
+                <pre className="mt-2 max-h-64 overflow-auto rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700">
                   {JSON.stringify(decodedData.args, null, 2)}
                 </pre>
               </div>
@@ -567,33 +574,33 @@ const TransactionDecoder = () => {
           )}
 
           {activePanel === 'event' && decodedEvent && (
-            <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+            <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
               <h3 className="text-base font-semibold text-slate-900">事件解析结果</h3>
               <div className="mt-4 space-y-2 text-sm text-slate-700">
                 <p>事件名称: {decodedEvent.name}</p>
                 <p>事件签名: {decodedEvent.signature}</p>
               </div>
-              <pre className="mt-4 max-h-64 overflow-auto rounded-2xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700">
+              <pre className="mt-4 max-h-64 overflow-auto rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700">
                 {JSON.stringify(decodedEvent.args, null, 2)}
               </pre>
             </section>
           )}
 
           {activePanel === 'constructor' && decodedConstructor && (
-            <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+            <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
               <h3 className="text-base font-semibold text-slate-900">Constructor 解析结果</h3>
               <div className="mt-4 space-y-2 text-sm text-slate-700">
                 <p>函数签名: {decodedConstructor.signature}</p>
               </div>
               <p className="mt-4 text-sm font-medium text-slate-700">参数</p>
-              <pre className="mt-4 max-h-64 overflow-auto rounded-2xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700">
+              <pre className="mt-4 max-h-64 overflow-auto rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700">
                 {JSON.stringify(decodedConstructor.args, null, 2)}
               </pre>
             </section>
           )}
 
           {activePanel === 'rough' && decodedRoughData && (
-            <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+            <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h3 className="text-base font-semibold text-slate-900">无 ABI 粗解码结果</h3>
@@ -611,7 +618,7 @@ const TransactionDecoder = () => {
                     {decodedRoughData.dynamicSegments.map((segment) => (
                       <div
                         key={`${segment.fromWordIndex}-${segment.byteOffset}`}
-                        className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700"
+                        className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700"
                       >
                         <div className="flex flex-wrap gap-2">
                           <span className="font-semibold text-slate-900">{segment.kind}</span>
@@ -636,7 +643,7 @@ const TransactionDecoder = () => {
 
               <div className="mt-5">
                 <p className="text-sm font-medium text-slate-700">32-byte words</p>
-                <div className="mt-2 overflow-hidden rounded-2xl border border-slate-200">
+                <div className="mt-2 overflow-hidden rounded-lg border border-slate-200">
                   <div className="grid grid-cols-[76px_1fr] border-b border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-500 md:grid-cols-[76px_1fr_1fr]">
                     <span>Word</span>
                     <span>Raw</span>
@@ -659,7 +666,7 @@ const TransactionDecoder = () => {
                                 type="button"
                                 className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
                                   isSelected
-                                    ? 'border-cyan-700 bg-cyan-700 text-white'
+                                    ? 'border-cyan-700 bg-emerald-700 text-white'
                                     : 'border-slate-200 bg-white text-slate-500 hover:border-slate-300 hover:text-slate-800'
                                 } ${option.disabled ? 'cursor-not-allowed opacity-40 hover:border-slate-200 hover:text-slate-500' : ''}`}
                                 disabled={option.disabled}
@@ -684,21 +691,6 @@ const TransactionDecoder = () => {
                 </div>
               </div>
 
-              {decodedRoughData.staticStructCandidate.fields.length > 0 && (
-                <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                  <p className="text-sm font-medium text-slate-700">struct{} 静态字段候选</p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    未被动态段消费的 word 可视为一个静态 tuple / struct{} 的字段候选。
-                  </p>
-                  <pre className="mt-3 max-h-56 overflow-auto rounded-xl border border-slate-200 bg-white p-3 font-mono text-xs text-slate-700">
-                    {JSON.stringify(
-                      decodedRoughData.staticStructCandidate.fields.map(formatRoughWordForJson),
-                      null,
-                      2
-                    )}
-                  </pre>
-                </div>
-              )}
             </section>
           )}
       </div>

@@ -82,18 +82,21 @@ const AbiSelectorMap = () => {
   const [errorQuery, setErrorQuery] = useState("");
 
   useEffect(() => {
-    const savedAbiList = normalizeSavedAbiList(safeJsonParse<unknown>(
-      localStorage.getItem(ABI_LIST_KEY) || "[]",
-      [],
-    ));
-    const currentAbi = localStorage.getItem(CURRENT_ABI_KEY) || "";
-
-    setSavedAbis(savedAbiList);
-    setAbi(currentAbi);
-    if (currentAbi) {
-      const idx = savedAbiList.findIndex((item) => item.abi === currentAbi);
-      setSelectedAbiIndex(idx >= 0 ? idx : null);
-    }
+    const refresh = () => {
+      const list = normalizeSavedAbiList(safeJsonParse<unknown>(localStorage.getItem(ABI_LIST_KEY) || "[]", []));
+      const current = localStorage.getItem(CURRENT_ABI_KEY) || "";
+      setSavedAbis(list);
+      setAbi(current);
+      const index = list.findIndex((item) => item.abi === current);
+      setSelectedAbiIndex(index >= 0 ? index : null);
+    };
+    refresh();
+    window.addEventListener("chainbox:abi-change", refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      window.removeEventListener("chainbox:abi-change", refresh);
+      window.removeEventListener("storage", refresh);
+    };
   }, []);
 
   const handleSelectAbi = (indexValue: string) => {
@@ -219,10 +222,10 @@ const AbiSelectorMap = () => {
   }, [errorEntries, errorQuery]);
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-6 py-10">
-      <div className="fade-up space-y-3">
+    <div className="tool-page">
+      <div className="tool-heading">
         <span className="text-xs uppercase tracking-[0.35em] text-slate-500">
-          EVM Toolkit
+          Chainbox
         </span>
         <h1 className="text-3xl font-semibold text-slate-900 md:text-4xl">
           Selector、Topic0 与 Error 对照
@@ -233,7 +236,7 @@ const AbiSelectorMap = () => {
       </div>
 
       <div className="fade-up-delay space-y-6">
-        <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-lg font-semibold text-slate-900">选择已保存 ABI</h2>
             <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-500">
@@ -241,7 +244,7 @@ const AbiSelectorMap = () => {
             </span>
           </div>
           {savedAbis.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-6 text-sm text-slate-500">
+            <div className="rounded-lg border border-dashed border-slate-200 px-4 py-6 text-sm text-slate-500">
               暂无 ABI，请先前往 ABI 管理页面添加。
             </div>
           ) : (
@@ -277,7 +280,7 @@ const AbiSelectorMap = () => {
           )}
         </section>
 
-        <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-semibold text-slate-900">方法 Selector</h2>
             <div className="flex items-center gap-2">
@@ -294,15 +297,15 @@ const AbiSelectorMap = () => {
             </div>
           </div>
           {errorMessage ? (
-            <div className="rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+            <div className="rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
               {errorMessage}
             </div>
           ) : functionEntries.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-6 text-sm text-slate-500">
+            <div className="rounded-lg border border-dashed border-slate-200 px-4 py-6 text-sm text-slate-500">
               当前 ABI 未包含方法定义。
             </div>
           ) : filteredFunctionEntries.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-6 text-sm text-slate-500">
+            <div className="rounded-lg border border-dashed border-slate-200 px-4 py-6 text-sm text-slate-500">
               未找到匹配的 selector。
             </div>
           ) : (
@@ -335,7 +338,7 @@ const AbiSelectorMap = () => {
           )}
         </section>
 
-        <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-semibold text-slate-900">事件 Topic0</h2>
             <div className="flex items-center gap-2">
@@ -352,15 +355,15 @@ const AbiSelectorMap = () => {
             </div>
           </div>
           {errorMessage ? (
-            <div className="rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+            <div className="rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
               {errorMessage}
             </div>
           ) : eventEntries.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-6 text-sm text-slate-500">
+            <div className="rounded-lg border border-dashed border-slate-200 px-4 py-6 text-sm text-slate-500">
               当前 ABI 未包含事件定义。
             </div>
           ) : filteredEventEntries.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-6 text-sm text-slate-500">
+            <div className="rounded-lg border border-dashed border-slate-200 px-4 py-6 text-sm text-slate-500">
               未找到匹配的 topic0。
             </div>
           ) : (
@@ -393,7 +396,7 @@ const AbiSelectorMap = () => {
           )}
         </section>
 
-        <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-semibold text-slate-900">自定义 Error</h2>
             <div className="flex items-center gap-2">
@@ -410,15 +413,15 @@ const AbiSelectorMap = () => {
             </div>
           </div>
           {errorMessage ? (
-            <div className="rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+            <div className="rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
               {errorMessage}
             </div>
           ) : errorEntries.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-6 text-sm text-slate-500">
+            <div className="rounded-lg border border-dashed border-slate-200 px-4 py-6 text-sm text-slate-500">
               当前 ABI 未包含自定义 error 定义。
             </div>
           ) : filteredErrorEntries.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-6 text-sm text-slate-500">
+            <div className="rounded-lg border border-dashed border-slate-200 px-4 py-6 text-sm text-slate-500">
               未找到匹配的 error selector。
             </div>
           ) : (

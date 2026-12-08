@@ -545,23 +545,23 @@ const TimeConverter = () => {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-6 py-10">
-      <div className="fade-up space-y-3">
+    <div className="tool-page">
+      <div className="tool-heading">
         <span className="text-xs uppercase tracking-[0.35em] text-slate-500">
-          EVM Toolkit
+          Chainbox
         </span>
-        <h1 className="text-3xl font-semibold text-slate-900 md:text-4xl">Time</h1>
+        <h1 className="text-3xl font-semibold text-slate-900 md:text-4xl">时间</h1>
         <p className="max-w-2xl text-sm text-slate-600 md:text-base">
           在秒级时间戳、北京时间和美东时间之间快速换算，方便链上开发和排查时区问题。
         </p>
       </div>
 
-      <section className="fade-up-delay rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+      <section className="fade-up-delay rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="mb-4 flex items-center justify-between gap-4">
           <h2 className="text-lg font-semibold text-slate-900">时间换算</h2>
           <button
             type="button"
-            className="rounded-xl border border-slate-200 bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800"
+            className="rounded-xl border border-slate-200 bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-800"
             onClick={fillCurrentTime}
           >
             获取当前时间
@@ -697,12 +697,12 @@ const TimeConverter = () => {
         </div>
 
         {(timestampError || beijingError || easternError) && (
-          <div className="mt-4 rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          <div className="mt-4 rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
             {timestampError || beijingError || easternError}
           </div>
         )}
 
-        <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+        <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
           输入格式固定为 <span className="font-mono">YYYY-MM-DD HH:mm:ss</span>，
           时间戳单位默认秒。
         </div>
@@ -712,7 +712,7 @@ const TimeConverter = () => {
         )}
       </section>
 
-      <section className="fade-up-delay rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+      <section className="fade-up-delay rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="mb-5">
           <h2 className="text-lg font-semibold text-slate-900">倒计时</h2>
           <p className="mt-2 text-sm text-slate-600">
@@ -757,7 +757,7 @@ const TimeConverter = () => {
             )}
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
             <div className="text-sm font-medium text-slate-700">剩余时间</div>
             <div className="mt-3 font-mono text-3xl font-semibold text-slate-900">
               {countdownRemaining
@@ -773,13 +773,13 @@ const TimeConverter = () => {
         </div>
 
         {countdownError && (
-          <div className="mt-4 rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          <div className="mt-4 rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
             {countdownError}
           </div>
         )}
       </section>
 
-      <section className="fade-up-delay rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+      <section className="fade-up-delay rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="mb-5">
           <h2 className="text-lg font-semibold text-slate-900">区块时间换算</h2>
           <p className="mt-2 text-sm text-slate-600">
@@ -845,7 +845,7 @@ const TimeConverter = () => {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
             <div className="grid gap-4 lg:grid-cols-[180px_minmax(0,1fr)_140px_auto_auto] lg:items-end">
               <div>
                 <label className="mb-2 block text-sm font-medium text-slate-700">
@@ -895,7 +895,7 @@ const TimeConverter = () => {
               </div>
               <button
                 type="button"
-                className="h-10 whitespace-nowrap rounded-xl border border-slate-900 bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-800"
+                className="h-10 whitespace-nowrap rounded-xl border border-emerald-700 bg-emerald-700 px-4 text-sm font-semibold text-white transition hover:bg-emerald-800"
                 onClick={handleSaveCustomChain}
               >
                 保存
@@ -926,7 +926,7 @@ const TimeConverter = () => {
           </div>
 
           <div className="grid gap-6 lg:grid-cols-2">
-            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
               <label className="mb-2 block text-sm font-medium text-slate-700">
                 区块高度 → 时间
               </label>
@@ -944,7 +944,7 @@ const TimeConverter = () => {
                 />
                 <button
                   type="button"
-                  className="min-w-16 shrink-0 whitespace-nowrap rounded-xl border border-slate-900 bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="min-w-16 shrink-0 whitespace-nowrap rounded-xl border border-emerald-700 bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
                   onClick={lookupBlockTime}
                   disabled={isBlockTimeLoading}
                 >
@@ -953,7 +953,7 @@ const TimeConverter = () => {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
               <label className="mb-2 block text-sm font-medium text-slate-700">
                 未来时间 → 区块高度
               </label>
@@ -970,7 +970,7 @@ const TimeConverter = () => {
                 />
                 <button
                   type="button"
-                  className="min-w-16 shrink-0 whitespace-nowrap rounded-xl border border-slate-900 bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="min-w-16 shrink-0 whitespace-nowrap rounded-xl border border-emerald-700 bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
                   onClick={lookupBlockHeight}
                   disabled={isBlockTimeLoading || isPastTargetTime}
                 >
@@ -986,25 +986,25 @@ const TimeConverter = () => {
           </div>
         </div>
 
-        <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+        <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
           默认 RPC 可直接使用，也可以替换为自己的节点；已出块高度使用链上真实时间，
           未来高度/时间才使用预估出块间隔。
         </div>
 
         {isBlockTimeLoading && (
-          <div className="mt-4 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
+          <div className="mt-4 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
             正在查询链上数据...
           </div>
         )}
 
         {blockTimeError && (
-          <div className="mt-4 rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          <div className="mt-4 rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
             {blockTimeError}
           </div>
         )}
 
         {blockTimeResult && (
-          <div className="mt-5 overflow-hidden rounded-2xl border border-slate-200">
+          <div className="mt-5 overflow-hidden rounded-lg border border-slate-200">
             {blockTimeResult.rows.map((row) => (
               <div
                 key={row.label}

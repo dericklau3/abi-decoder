@@ -514,4 +514,30 @@ describe("TransactionDecoder", () => {
     expect(normalizedText(container)).toContain("0xaabbccdd");
     expect(normalizedText(container)).not.toContain("0x12345678");
   });
+  test("can leave rough decoding and return to every other mode after decoding", async () => {
+    const { container } = renderDecoder();
+    click(getButton(container, "无 ABI 粗解码"));
+    const calldata = `0xa9059cbb${word("01")}${word("05")}`;
+    changeTextArea(container.querySelector("textarea")!, calldata);
+    click(getButton(container, "粗解码"));
+    await flushEffects();
+    expect(normalizedText(container)).toContain("无 ABI 粗解码结果");
+
+    for (const [label, placeholder] of [
+      ["交易解析", "请输入交易数据 (0x...)"],
+      ["事件解析", "按行或逗号分隔输入 topics (0x...)"],
+      ["Constructor", "请输入部署交易的完整 data (creation bytecode + constructor args)"],
+    ]) {
+      click(getButton(container, label));
+      await flushEffects();
+      const fields = [...container.querySelectorAll("input"), ...container.querySelectorAll("textarea")];
+      expect(fields.some((field) => field.getAttribute("placeholder") === placeholder)).toBe(true);
+      expect(normalizedText(container)).not.toContain("无 ABI 粗解码结果");
+      click(getButton(container, "无 ABI 粗解码"));
+      await flushEffects();
+      expect(normalizedText(container)).toContain("无 ABI 粗解码结果");
+      expect(normalizedText(container)).toContain("0xa9059cbb");
+    }
+  });
+
 });

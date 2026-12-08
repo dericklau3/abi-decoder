@@ -1,10 +1,7 @@
+import { Suspense } from "react";
 import AppShell from "../components/AppShell";
-import TransactionEncoder from "../components/TransactionEncoder";
+import { CodecWorkspace } from "../components/Workspaces";
 
-export default function TransactionEncoderPage() {
-  return (
-    <AppShell>
-      <TransactionEncoder />
-    </AppShell>
-  );
+export default function Page() {
+  return <AppShell><Suspense fallback={<div className="workspace-loading">正在准备工具…</div>}><CodecWorkspace defaultTab="encode" /></Suspense></AppShell>;
 }

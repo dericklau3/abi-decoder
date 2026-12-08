@@ -1,10 +1,7 @@
+import { Suspense } from "react";
 import AppShell from "../components/AppShell";
-import StorageLayout from "../components/StorageLayout";
+import { InspectWorkspace } from "../components/Workspaces";
 
-export default function StorageLayoutPage() {
-  return (
-    <AppShell>
-      <StorageLayout />
-    </AppShell>
-  );
+export default function Page() {
+  return <AppShell><Suspense fallback={<div className="workspace-loading">正在准备工具…</div>}><InspectWorkspace defaultTab="storage" /></Suspense></AppShell>;
 }

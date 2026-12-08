@@ -293,10 +293,10 @@ const BatchContractCaller = () => {
   const failedCount = results.filter((item) => item.status === "failed").length;
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-6 py-10">
-      <div className="fade-up space-y-3">
+    <div className="tool-page">
+      <div className="tool-heading">
         <span className="text-xs uppercase tracking-[0.35em] text-slate-500">
-          EVM Toolkit
+          Chainbox
         </span>
         <h1 className="text-3xl font-semibold text-slate-900 md:text-4xl">
           批量调用
@@ -306,7 +306,7 @@ const BatchContractCaller = () => {
         </p>
       </div>
 
-      <section className="fade-up-delay rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+      <section className="fade-up-delay rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">基础信息</h2>
@@ -368,7 +368,7 @@ const BatchContractCaller = () => {
         </div>
 
         {privateKeyPreviews.length > 0 && (
-          <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+          <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
               <h3 className="text-sm font-semibold text-slate-800">账号预览</h3>
               <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs text-slate-500">
@@ -409,18 +409,18 @@ const BatchContractCaller = () => {
         )}
 
         {savedAbis.length === 0 && (
-          <div className="mt-4 rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-sm text-slate-500">
+          <div className="mt-4 rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-sm text-slate-500">
             暂无 ABI，请先前往 ABI 管理页面添加。
           </div>
         )}
         {abiError && (
-          <div className="mt-4 rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          <div className="mt-4 rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
             {abiError}
           </div>
         )}
       </section>
 
-      <section className="fade-up-delay rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+      <section className="fade-up-delay rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-slate-900">调用方法</h2>
           <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-500">
@@ -429,7 +429,7 @@ const BatchContractCaller = () => {
         </div>
 
         {functions.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-sm text-slate-500">
+          <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-sm text-slate-500">
             请选择包含 nonpayable/payable 方法的 ABI
           </div>
         ) : (
@@ -440,9 +440,9 @@ const BatchContractCaller = () => {
                 <button
                   key={item.signature}
                   type="button"
-                  className={`rounded-2xl border px-3 py-2 text-left text-sm transition ${
+                  className={`rounded-lg border px-3 py-2 text-left text-sm transition ${
                     isActive
-                      ? "border-slate-900 bg-slate-900 text-white"
+                      ? "border-emerald-700 bg-emerald-700 text-white"
                       : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
                   }`}
                   onClick={() => handleSelectFunction(item.signature)}
@@ -452,7 +452,7 @@ const BatchContractCaller = () => {
                     <span
                       className={`rounded-full px-2 py-0.5 text-xs ${
                         isActive
-                          ? "bg-white/10 text-slate-100"
+                          ? "bg-white/10 text-slate-700"
                           : "bg-slate-100 text-slate-500"
                       }`}
                     >
@@ -469,10 +469,10 @@ const BatchContractCaller = () => {
         )}
 
         {selectedFunction && (
-          <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+          <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-4">
             <div className="grid gap-3 md:grid-cols-2">
               {selectedFunction.inputs.length === 0 && (
-                <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-4 text-sm text-slate-500 md:col-span-2">
+                <div className="rounded-lg border border-dashed border-slate-200 bg-white px-4 py-4 text-sm text-slate-500 md:col-span-2">
                   此方法无输入参数
                 </div>
               )}
@@ -538,7 +538,7 @@ const BatchContractCaller = () => {
 
             <button
               type="button"
-              className="mt-4 rounded-xl border border-slate-900 bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+              className="mt-4 rounded-xl border border-emerald-700 bg-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
               onClick={handleBatchCall}
               disabled={isCalling}
             >
@@ -548,14 +548,14 @@ const BatchContractCaller = () => {
         )}
 
         {errorMessage && (
-          <div className="mt-4 rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          <div className="mt-4 rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
             {errorMessage}
           </div>
         )}
       </section>
 
       {results.length > 0 && (
-        <section className="fade-up-delay rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+        <section className="fade-up-delay rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-semibold text-slate-900">调用结果</h2>
             <div className="flex flex-wrap gap-2 text-xs">
@@ -575,7 +575,7 @@ const BatchContractCaller = () => {
             {results.map((item) => (
               <div
                 key={`${item.index}-${item.address}`}
-                className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3"
+                className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3"
               >
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>

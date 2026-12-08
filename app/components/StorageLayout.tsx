@@ -1,6 +1,7 @@
 "use client";
 
 import { ChangeEvent, DragEvent, useMemo, useState } from "react";
+import type { ContractConnection } from "./contract-connection";
 import {
   JsonRpcProvider,
   getAddress,
@@ -235,9 +236,12 @@ const buildReadPlan = (
   return { inputs, structDescriptions, targets };
 };
 
-const StorageLayout = () => {
-  const [rpcUrl, setRpcUrl] = useState("");
-  const [contractInput, setContractInput] = useState("");
+const StorageLayout = ({ connection }: { connection?: ContractConnection }) => {
+  const [localRpcUrl, setLocalRpcUrl] = useState("");
+  const [localAddress, setLocalAddress] = useState("");
+  const { rpcUrl, address: contractInput, setRpcUrl, setAddress: setContractInput } = connection ?? {
+    rpcUrl: localRpcUrl, address: localAddress, setRpcUrl: setLocalRpcUrl, setAddress: setLocalAddress,
+  };
   const [layoutInput, setLayoutInput] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [copyMessage, setCopyMessage] = useState("");
@@ -421,10 +425,10 @@ const StorageLayout = () => {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-6 py-10">
-      <div className="fade-up space-y-3">
+    <div className="tool-page">
+      <div className="tool-heading">
         <span className="text-xs uppercase tracking-[0.35em] text-slate-500">
-          EVM Toolkit
+          Chainbox
         </span>
         <h1 className="text-3xl font-semibold text-slate-900 md:text-4xl">
           StorageLayout
@@ -434,7 +438,7 @@ const StorageLayout = () => {
         </p>
       </div>
 
-      <section className="fade-up-delay rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+      <section className="fade-up-delay rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="mb-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">输入</h2>
@@ -486,9 +490,9 @@ const StorageLayout = () => {
             storage-layout.json
           </label>
           <div
-            className={`rounded-2xl border-2 border-dashed p-2 transition ${
+            className={`rounded-lg border-2 border-dashed p-2 transition ${
               isDraggingLayoutFile
-                ? "border-slate-900 bg-slate-100"
+                ? "border-emerald-700 bg-slate-100"
                 : "border-slate-200 bg-slate-50"
             }`}
             onDragEnter={handleLayoutDragOver}
@@ -503,7 +507,7 @@ const StorageLayout = () => {
               )}
             </div>
             <textarea
-              className="min-h-72 w-full resize-y rounded-xl border border-slate-200 bg-slate-950 px-4 py-3 font-mono text-xs leading-6 text-slate-100 shadow-sm focus:border-slate-400 focus:outline-none"
+              className="min-h-72 w-full resize-y rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 font-mono text-xs leading-6 text-slate-700 shadow-sm focus:border-slate-400 focus:outline-none"
               value={layoutInput}
               onChange={(event) => {
                 setLayoutInput(event.target.value);
@@ -513,7 +517,7 @@ const StorageLayout = () => {
             />
           </div>
           {parseError && (
-            <div className="mt-3 rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+            <div className="mt-3 rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
               {parseError}
             </div>
           )}
@@ -521,7 +525,7 @@ const StorageLayout = () => {
       </section>
 
       {parsedLayout && (
-        <section className="fade-up-delay rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+        <section className="fade-up-delay rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
           <div className="mb-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div>
               <h2 className="text-lg font-semibold text-slate-900">读取路径</h2>
@@ -547,7 +551,7 @@ const StorageLayout = () => {
                 每个变量独立输入参数和显示结果。
               </span>
             </div>
-            <div className="grid gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-2">
+            <div className="grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-2">
               {parsedLayout.storage.map((entry) => {
                 const type = parsedLayout.types[entry.type];
                 const plan = buildReadPlan(parsedLayout, entry);
@@ -576,7 +580,7 @@ const StorageLayout = () => {
                       </span>
                       <button
                         type="button"
-                        className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-400"
+                        className="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-slate-400"
                         onClick={() => readEntry(entry, plan)}
                         disabled={rowState.isLoading || !hasReadableTarget}
                       >
@@ -585,7 +589,7 @@ const StorageLayout = () => {
                     </div>
 
                     {plan.structDescriptions.length > 0 && (
-                      <div className="mt-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
+                      <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
                         <div className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">
                           Struct
                         </div>
@@ -625,13 +629,13 @@ const StorageLayout = () => {
                     )}
 
                     {rowState.error && (
-                      <div className="mt-3 rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                      <div className="mt-3 rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
                         {rowState.error}
                       </div>
                     )}
 
                     {rowState.results && rowState.results.length > 0 && (
-                      <div className="mt-3 rounded-2xl border border-slate-200 bg-slate-50 p-3">
+                      <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
                         <div className="mb-2 flex items-center justify-between gap-3">
                           <span className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">
                             Result
@@ -679,7 +683,7 @@ const StorageLayout = () => {
                 );
               })}
               {errorMessage && (
-                <div className="rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                <div className="rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
                   {errorMessage}
                 </div>
               )}

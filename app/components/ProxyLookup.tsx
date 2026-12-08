@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import type { ContractConnection } from "./contract-connection";
 import { Contract, JsonRpcProvider } from "ethers";
 import ProxyHistory from "./ProxyHistory";
 import {
@@ -82,9 +83,12 @@ const ResultRow = ({
   </div>
 );
 
-const ProxyLookup = () => {
-  const [rpcUrl, setRpcUrl] = useState("");
-  const [proxyInput, setProxyInput] = useState("");
+const ProxyLookup = ({ connection }: { connection?: ContractConnection }) => {
+  const [localRpcUrl, setLocalRpcUrl] = useState("");
+  const [localAddress, setLocalAddress] = useState("");
+  const { rpcUrl, address: proxyInput, setRpcUrl, setAddress: setProxyInput } = connection ?? {
+    rpcUrl: localRpcUrl, address: localAddress, setRpcUrl: setLocalRpcUrl, setAddress: setLocalAddress,
+  };
   const [mode, setMode] = useState<ProxyMode>("erc1967");
   const [result, setResult] = useState<ProxyLookupResult | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
@@ -190,10 +194,10 @@ const ProxyLookup = () => {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-6 py-10">
-      <div className="fade-up space-y-3">
+    <div className="tool-page">
+      <div className="tool-heading">
         <span className="text-xs uppercase tracking-[0.35em] text-slate-500">
-          EVM Toolkit
+          Chainbox
         </span>
         <h1 className="text-3xl font-semibold text-slate-900 md:text-4xl">
           Proxy 查询
@@ -203,7 +207,7 @@ const ProxyLookup = () => {
         </p>
       </div>
 
-      <section className="fade-up-delay rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+      <section className="fade-up-delay rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="mb-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">代理实现查询</h2>
@@ -247,14 +251,14 @@ const ProxyLookup = () => {
             <label className="mb-2 block text-sm font-medium text-slate-700">
               代理类型
             </label>
-            <div className="inline-flex rounded-2xl border border-slate-200 bg-slate-50 p-1">
+            <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1">
               {(["erc1967", "beacon"] as ProxyMode[]).map((item) => (
                 <button
                   key={item}
                   type="button"
                   className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
                     mode === item
-                      ? "bg-slate-900 text-white shadow-sm"
+                      ? "bg-emerald-700 text-white shadow-sm"
                       : "text-slate-600 hover:text-slate-900"
                   }`}
                   onClick={() => setMode(item)}
@@ -267,7 +271,7 @@ const ProxyLookup = () => {
         </div>
 
         {errorMessage && (
-          <div className="mt-5 rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          <div className="mt-5 rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
             {errorMessage}
           </div>
         )}
@@ -275,7 +279,7 @@ const ProxyLookup = () => {
         <div className="mt-5 flex flex-wrap gap-3">
           <button
             type="button"
-            className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-400"
+            className="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-slate-400"
             onClick={resolveProxy}
             disabled={isLoading}
           >
@@ -294,7 +298,7 @@ const ProxyLookup = () => {
       </section>
 
       {result && (
-        <section className="fade-up-delay rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+        <section className="fade-up-delay rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
           <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div>
               <h2 className="text-lg font-semibold text-slate-900">解析链路</h2>
@@ -311,7 +315,7 @@ const ProxyLookup = () => {
             </button>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 px-4">
+          <div className="rounded-lg border border-slate-200 px-4">
             {result.rows.map((row) => (
               <ResultRow key={row.label} row={row} onCopy={handleCopy} />
             ))}

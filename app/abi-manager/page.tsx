@@ -1,10 +1,7 @@
+import { Suspense } from "react";
 import AppShell from "../components/AppShell";
-import AbiManager from "../components/AbiManager";
+import { AbiWorkspace } from "../components/Workspaces";
 
-export default function AbiManagerPage() {
-  return (
-    <AppShell>
-      <AbiManager />
-    </AppShell>
-  );
+export default function Page() {
+  return <AppShell><Suspense fallback={<div className="workspace-loading">正在准备工具…</div>}><AbiWorkspace defaultTab="manage" /></Suspense></AppShell>;
 }

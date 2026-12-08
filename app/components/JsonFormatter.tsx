@@ -96,20 +96,20 @@ const JsonFormatter = () => {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-8 px-6 py-10">
-      <div className="fade-up space-y-3">
+    <div className="tool-page">
+      <div className="tool-heading">
         <span className="text-xs uppercase tracking-[0.35em] text-slate-500">
-          EVM Toolkit
+          Chainbox
         </span>
         <h1 className="text-3xl font-semibold text-slate-900 md:text-4xl">
-          JSON 格式化
+          JSON
         </h1>
         <p className="max-w-2xl text-sm text-slate-600 md:text-base">
           粘贴任意 JSON，快速校验格式、整理缩进，并在右侧按结构浏览与复制值。
         </p>
       </div>
 
-      <section className="fade-up-delay rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+      <section className="fade-up-delay rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">格式化面板</h2>
@@ -135,7 +135,7 @@ const JsonFormatter = () => {
               </label>
               <textarea
                 id="json-formatter-input"
-                className={`min-h-[460px] w-full resize-y rounded-2xl border bg-white px-4 py-3 font-mono text-sm text-slate-700 shadow-sm focus:outline-none ${
+                className={`min-h-[460px] w-full resize-y rounded-lg border bg-white px-4 py-3 font-mono text-sm text-slate-700 shadow-sm focus:outline-none ${
                   error
                     ? "border-rose-300 bg-rose-50/40 focus:border-rose-400"
                     : "border-slate-200 focus:border-slate-400"
@@ -169,14 +169,14 @@ const JsonFormatter = () => {
             <div className="flex flex-wrap gap-3">
               <button
                 type="button"
-                className="rounded-2xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800"
+                className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-800"
                 onClick={handleFormat}
               >
                 格式化
               </button>
               <button
                 type="button"
-                className="rounded-2xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 transition hover:border-slate-300 hover:text-slate-800"
+                className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 transition hover:border-slate-300 hover:text-slate-800"
                 onClick={handleClear}
               >
                 清空
@@ -194,7 +194,7 @@ const JsonFormatter = () => {
               </div>
               <button
                 type="button"
-                className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 shadow-sm transition hover:border-slate-300 hover:text-slate-800"
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 shadow-sm transition hover:border-slate-300 hover:text-slate-800"
                 onClick={handleCopyAll}
               >
                 <CopyIcon />
@@ -202,13 +202,13 @@ const JsonFormatter = () => {
               </button>
             </div>
 
-            <div className="min-h-[460px] rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+            <div className="min-h-[460px] rounded-lg border border-slate-200 bg-slate-50/70 p-4">
               {!hasFormattedResult ? (
-                <div className="flex h-full min-h-[428px] items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-white/80 px-6 text-center text-sm text-slate-400">
+                <div className="flex h-full min-h-[428px] items-center justify-center rounded-lg border border-dashed border-slate-200 bg-white/80 px-6 text-center text-sm text-slate-400">
                   还没有格式化结果，输入 JSON 后点击“格式化”开始查看。
                 </div>
               ) : (
-                <div className="max-h-[680px] overflow-auto rounded-2xl border border-slate-200 bg-white p-4">
+                <div className="max-h-[680px] overflow-auto rounded-lg border border-slate-200 bg-white p-4">
                   <JsonTreeNode value={parsedValue} onCopy={handleCopyValue} />
                 </div>
               )}

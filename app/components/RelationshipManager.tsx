@@ -100,7 +100,7 @@ const buttonClass =
   "rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-300 hover:text-slate-900 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400";
 
 const primaryButtonClass =
-  "rounded-xl border border-slate-900 bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400";
+  "rounded-xl border border-emerald-700 bg-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400";
 
 const dangerButtonClass =
   "rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-700 transition hover:border-rose-300 disabled:cursor-not-allowed disabled:opacity-50";
@@ -336,7 +336,7 @@ const RelationshipGraphView = ({
               isDropTarget
                 ? "border-slate-300 ring-2 ring-slate-100"
                 : isRoot
-                  ? "border-slate-900"
+                  ? "border-emerald-700"
                   : "border-slate-200"
             }`}
             data-relationship-wallet-id={node.wallet.id}
@@ -349,7 +349,7 @@ const RelationshipGraphView = ({
             title="拖动其他钱包到此节点，将此节点设为上级"
           >
             {isRoot && (
-              <div className="absolute -top-5 left-1/2 -translate-x-1/2 rounded-full bg-slate-900 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-white">
+              <div className="absolute -top-5 left-1/2 -translate-x-1/2 rounded-full bg-emerald-700 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-white">
                 Root
               </div>
             )}
@@ -1458,13 +1458,13 @@ const RelationshipManager = () => {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-6 py-10">
-      <div className="fade-up space-y-3">
+    <div className="tool-page">
+      <div className="tool-heading">
         <span className="text-xs uppercase tracking-[0.35em] text-slate-500">
-          EVM Toolkit
+          Chainbox
         </span>
         <h1 className="text-3xl font-semibold text-slate-900 md:text-4xl">
-          Relationship
+          钱包关系
         </h1>
         <p className="max-w-3xl text-sm text-slate-600 md:text-base">
           创建测试钱包、维护绑定树、批量充值地址，并按层级使用每个钱包自己的私钥发送绑定交易。
@@ -1473,7 +1473,7 @@ const RelationshipManager = () => {
 
       {(message || errorMessage) && (
         <div
-          className={`toast-slide-in fixed left-4 right-4 top-4 z-50 rounded-2xl border px-4 py-3 text-sm shadow-lg sm:left-auto sm:w-96 ${
+          className={`toast-slide-in fixed left-4 right-4 top-4 z-50 rounded-lg border px-4 py-3 text-sm shadow-lg sm:left-auto sm:w-96 ${
             errorMessage
               ? "border-rose-100 bg-rose-50 text-rose-700"
               : "border-emerald-100 bg-emerald-50 text-emerald-800"
@@ -1483,7 +1483,7 @@ const RelationshipManager = () => {
         </div>
       )}
 
-      <section className="fade-up-delay rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+      <section className="fade-up-delay rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">钱包管理</h2>
@@ -1537,7 +1537,7 @@ const RelationshipManager = () => {
         </div>
       </section>
 
-      <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">地址列表</h2>
@@ -1577,7 +1577,7 @@ const RelationshipManager = () => {
         </div>
         <div className="max-h-[292px] overflow-auto">
           <table className="w-full min-w-[850px] text-left text-sm">
-            <thead className="sticky top-0 z-10 bg-white text-xs uppercase tracking-[0.18em] text-slate-400 shadow-[0_1px_0_#e2e8f0]">
+            <thead className="sticky top-0 z-10 bg-white text-xs uppercase tracking-[0.18em] text-slate-400 shadow-sm">
               <tr>
                 <th className="px-3 py-3">选择</th>
                 <th className="px-3 py-3">#</th>
@@ -1625,7 +1625,7 @@ const RelationshipManager = () => {
             </tbody>
           </table>
         </div>
-        <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+        <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-4">
           <div className="flex flex-wrap items-end gap-3">
             <label className="min-w-[280px] flex-1">
               <span className="mb-2 block text-sm font-medium text-slate-700">
@@ -1693,7 +1693,7 @@ const RelationshipManager = () => {
         </div>
       </section>
 
-      <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold text-slate-900">关系编辑</h2>
@@ -1706,7 +1706,7 @@ const RelationshipManager = () => {
             </button>
           </div>
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_220px]">
-            <div className="flex h-[min(70vh,640px)] min-h-[380px] flex-col overflow-hidden rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-4">
+            <div className="flex h-[min(70vh,640px)] min-h-[380px] flex-col overflow-hidden rounded-lg border border-dashed border-slate-200 bg-slate-50 p-4">
               <div className="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
                 <div className="flex items-center gap-2">
                   <span className="rounded-full bg-white px-3 py-1 shadow-sm">Graph View</span>
@@ -1801,7 +1801,7 @@ const RelationshipManager = () => {
               </div>
             </div>
 
-            <aside className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+            <aside className="rounded-lg border border-slate-200 bg-slate-50 p-4">
               <div className="mb-3 flex items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold text-slate-900">待加入钱包</h3>
                 <span className="rounded-full bg-white px-2 py-1 text-xs font-semibold text-slate-500">
@@ -1842,13 +1842,13 @@ const RelationshipManager = () => {
             </aside>
           </div>
           {!validation.ok && (
-            <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
               {validation.errors.join("；")}
             </div>
           )}
       </section>
 
-      <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">合约配置</h2>
@@ -1908,7 +1908,7 @@ const RelationshipManager = () => {
           </label>
         </div>
         {selectedFunctionOption && (
-          <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+          <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-4">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="text-sm font-semibold text-slate-900">参数配置</h3>
@@ -2023,7 +2023,7 @@ const RelationshipManager = () => {
                 {approvalConfigs.map((config, index) => (
                   <div
                     key={config.id}
-                    className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-3 lg:grid-cols-[minmax(240px,1fr)_100px_minmax(120px,160px)_auto_auto]"
+                    className="grid gap-3 rounded-lg border border-slate-200 bg-white p-3 lg:grid-cols-[minmax(240px,1fr)_100px_minmax(120px,160px)_auto_auto]"
                   >
                     <label>
                       <span className="mb-1 block text-xs font-semibold text-slate-500">
@@ -2104,7 +2104,7 @@ const RelationshipManager = () => {
         )}
       </section>
 
-      <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">执行计划</h2>
@@ -2196,8 +2196,8 @@ const RelationshipManager = () => {
       </section>
 
       {detailWallet && detailVaultWallet && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 px-4 backdrop-blur-sm">
-          <div className="w-full max-w-xl rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-emerald-700/35 px-4 backdrop-blur-sm">
+          <div className="w-full max-w-xl rounded-xl border border-slate-200 bg-white p-6 shadow-2xl">
             <div className="mb-5 flex items-start justify-between gap-4">
               <div>
                 <h2 className="text-xl font-semibold text-slate-900">钱包详情</h2>
@@ -2216,7 +2216,7 @@ const RelationshipManager = () => {
             <div className="space-y-5">
               <div>
                 <div className="mb-2 text-sm font-semibold text-slate-700">地址</div>
-                <div className="break-all rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 font-mono text-sm text-slate-700">
+                <div className="break-all rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 font-mono text-sm text-slate-700">
                   {detailWallet.address}
                 </div>
                 <button
@@ -2236,7 +2236,7 @@ const RelationshipManager = () => {
               </div>
               <div>
                 <div className="mb-2 text-sm font-semibold text-slate-700">Private Key</div>
-                <div className="break-all rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 font-mono text-sm text-slate-700">
+                <div className="break-all rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 font-mono text-sm text-slate-700">
                   {isPrivateKeyVisible ? detailPrivateKey : "••••••••••••••••••••••••••••••••"}
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">

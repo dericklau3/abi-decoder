@@ -393,10 +393,10 @@ const BatchTransfer = () => {
       : `${networkName && networkName !== "unknown" ? networkName : "Chain"} (#${chainId})`;
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-6 py-10">
-      <div className="fade-up space-y-3">
+    <div className="tool-page">
+      <div className="tool-heading">
         <span className="text-xs uppercase tracking-[0.35em] text-slate-500">
-          EVM Toolkit
+          Chainbox
         </span>
         <h1 className="text-3xl font-semibold text-slate-900 md:text-4xl">
           批量转账
@@ -407,7 +407,7 @@ const BatchTransfer = () => {
         </p>
       </div>
 
-      <section className="fade-up-delay rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+      <section className="fade-up-delay rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">合约与钱包</h2>
@@ -484,10 +484,10 @@ const BatchTransfer = () => {
         )}
       </section>
 
-      <section className="fade-up-delay rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+      <section className="fade-up-delay rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
           <h2 className="text-lg font-semibold text-slate-900">转账参数</h2>
-          <div className="flex rounded-2xl border border-slate-200 bg-slate-50 p-1">
+          <div className="flex rounded-lg border border-slate-200 bg-slate-50 p-1">
             {ASSET_OPTIONS.map((item) => {
               const isActive = item.value === assetType;
               return (
@@ -496,7 +496,7 @@ const BatchTransfer = () => {
                   type="button"
                   className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
                     isActive
-                      ? "bg-slate-900 text-white shadow-sm"
+                      ? "bg-emerald-700 text-white shadow-sm"
                       : "text-slate-600 hover:text-slate-900"
                   }`}
                   onClick={() => handleAssetTypeChange(item.value)}
@@ -549,7 +549,7 @@ const BatchTransfer = () => {
                 type="button"
                 className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${
                   amountMode === item.value
-                    ? "border-slate-900 bg-slate-900 text-white"
+                    ? "border-emerald-700 bg-emerald-700 text-white"
                     : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
                 }`}
                 onClick={() => setAmountMode(item.value)}
@@ -604,7 +604,7 @@ const BatchTransfer = () => {
         </div>
       </section>
 
-      <section className="fade-up-delay rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+      <section className="fade-up-delay rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-slate-900">发送预览</h2>
           <div className="flex flex-wrap gap-2">
@@ -635,7 +635,7 @@ const BatchTransfer = () => {
             )}
             <button
               type="button"
-              className="rounded-xl border border-slate-900 bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
+              className="rounded-xl border border-emerald-700 bg-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
               onClick={handleSend}
               disabled={!canSend}
             >
@@ -645,13 +645,13 @@ const BatchTransfer = () => {
         </div>
 
         <div className="grid gap-4 md:grid-cols-3">
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
+          <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
             <div className="text-xs font-semibold text-slate-400">收款数量</div>
             <div className="mt-1 text-xl font-semibold text-slate-900">
               {preview.request?.summary.receiverCount ?? 0}
             </div>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
+          <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
             <div className="text-xs font-semibold text-slate-400">
               {assetType === "erc721" ? "NFT 数量" : "总金额"}
             </div>
@@ -661,7 +661,7 @@ const BatchTransfer = () => {
                 : "0"}
             </div>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
+          <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
             <div className="text-xs font-semibold text-slate-400">调用方法</div>
             <div className="mt-1 break-all font-mono text-sm font-semibold text-slate-900">
               {preview.request?.method ?? "-"}
@@ -670,7 +670,7 @@ const BatchTransfer = () => {
         </div>
 
         {preview.error && (
-          <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
             {preview.error}
           </div>
         )}
@@ -686,7 +686,7 @@ const BatchTransfer = () => {
         )}
         {requiresApproval && approvalMessage && (
           <div
-            className={`mt-4 rounded-2xl border px-4 py-3 text-sm ${
+            className={`mt-4 rounded-lg border px-4 py-3 text-sm ${
               approvalStatus === "approved"
                 ? "border-emerald-100 bg-emerald-50 text-emerald-800"
                 : approvalStatus === "not-approved"
@@ -701,12 +701,12 @@ const BatchTransfer = () => {
           </div>
         )}
         {errorMessage && (
-          <div className="mt-4 rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          <div className="mt-4 rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
             {errorMessage}
           </div>
         )}
         {txHash && (
-          <div className="mt-4 rounded-2xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          <div className="mt-4 rounded-lg border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
             交易已发送：
             <span className="ml-1 break-all font-mono">{txHash}</span>
           </div>

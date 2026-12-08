@@ -96,10 +96,10 @@ const RpcCheck = () => {
     : result?.supported ? `≥ ${result.maxInterval.toLocaleString()}` : "无法确定";
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-6 py-10">
-      <div className="fade-up space-y-3">
+    <div className="tool-page">
+      <div className="tool-heading">
         <span className="text-xs uppercase tracking-[0.35em] text-slate-500">
-          EVM Toolkit
+          Chainbox
         </span>
         <h1 className="text-3xl font-semibold text-slate-900 md:text-4xl">RPC 检查</h1>
         <p className="max-w-3xl text-sm text-slate-600 md:text-base">
@@ -107,7 +107,7 @@ const RpcCheck = () => {
         </p>
       </div>
 
-      <section className="fade-up-delay rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+      <section className="fade-up-delay rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="mb-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">检查 RPC 能力</h2>
@@ -137,7 +137,7 @@ const RpcCheck = () => {
         />
 
         {errorMessage && (
-          <div className="mt-5 rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          <div className="mt-5 rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
             {errorMessage}
           </div>
         )}
@@ -145,7 +145,7 @@ const RpcCheck = () => {
         <div className="mt-5 flex flex-wrap gap-3">
           <button
             type="button"
-            className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-400"
+            className="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-slate-400"
             onClick={handleCheck}
             disabled={isChecking}
           >
@@ -162,9 +162,9 @@ const RpcCheck = () => {
       </section>
 
       {result && (
-        <section className="fade-up-delay rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+        <section className="fade-up-delay rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
           <div
-            className={`rounded-2xl border px-4 py-4 ${
+            className={`rounded-lg border px-4 py-4 ${
               result.supported
                 ? "border-emerald-100 bg-emerald-50"
                 : "border-rose-100 bg-rose-50"
@@ -189,14 +189,14 @@ const RpcCheck = () => {
               { label: "区块范围上限", value: maxIntervalLabel },
               { label: "探测请求次数", value: result.attempts.toLocaleString() },
             ].map((item) => (
-              <div key={item.label} className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
+              <div key={item.label} className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
                 <p className="text-xs text-slate-500">{item.label}</p>
                 <p className="mt-1 break-all font-mono text-lg font-semibold text-slate-900">{item.value}</p>
               </div>
             ))}
           </div>
 
-          <div className="mt-5 break-all rounded-2xl border border-slate-200 px-4 py-3 text-sm text-slate-600">
+          <div className="mt-5 break-all rounded-lg border border-slate-200 px-4 py-3 text-sm text-slate-600">
             <p>
               本次以最新区块为结束区块，直接请求 {DEFAULT_MAX_PROBE_INTERVAL.toLocaleString()} 个区块。
               {result.reachedProbeLimit && " 本次 100,000 区块查询成功，实际能力可能更高。"}

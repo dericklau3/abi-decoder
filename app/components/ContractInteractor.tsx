@@ -40,7 +40,8 @@ import {
   simulateAndSendContractTransaction,
 } from "./contract-interaction-utils";
 
-type SavedAbi = { name: string; abi: string };
+import AbiFileImport from "./AbiFileImport";
+import { normalizeSavedAbiList, upsertSavedAbiByName, type SavedAbi } from "./abi-manager-utils";
 
 type FunctionInfo = {
   signature: string;
@@ -181,10 +182,9 @@ const ContractInteractor = () => {
   }, [sharedProvider, sharedAccount, sharedNetworkName, sharedChainId]);
 
   useEffect(() => {
-    const savedAbiList = safeJsonParse<Array<SavedAbi>>(
-      localStorage.getItem(ABI_LIST_KEY) || "[]",
-      [],
-    );
+    const savedAbiList = normalizeSavedAbiList(safeJsonParse<unknown>(
+      localStorage.getItem(ABI_LIST_KEY) || "[]", [],
+    ));
     const currentAbi = localStorage.getItem(CURRENT_ABI_KEY) || "";
     setSavedAbis(savedAbiList);
     setAbiInput(currentAbi);
@@ -371,6 +371,24 @@ const ContractInteractor = () => {
     setSelectedAbiIndex(index);
     setAbiInput(selected.abi);
     localStorage.setItem(CURRENT_ABI_KEY, selected.abi);
+  };
+
+  const handleImportAbi = (item: SavedAbi) => {
+    const latest = normalizeSavedAbiList(safeJsonParse<unknown>(localStorage.getItem(ABI_LIST_KEY) || "[]", []));
+    const { abiList, index } = upsertSavedAbiByName(latest, item);
+    localStorage.setItem(ABI_LIST_KEY, JSON.stringify(abiList));
+    localStorage.setItem(CURRENT_ABI_KEY, item.abi);
+    setSavedAbis(abiList);
+    setSelectedAbiIndex(index);
+    setAbiInput(item.abi);
+    setExpandedSignatures({});
+    setArgInputs({});
+    setArgUnits({});
+    setPayableValues({});
+    setErrorMessages({});
+    setResultOutputs({});
+    setTxHashes({});
+    window.dispatchEvent(new Event("chainbox:abi-change"));
   };
 
   const resetOutputs = (signature: string) => {
@@ -792,7 +810,7 @@ const ContractInteractor = () => {
       return (
         <div
           key={path}
-          className="rounded-2xl border border-slate-200 bg-slate-50 p-3 md:col-span-2"
+          className="rounded-lg border border-slate-200 bg-slate-50 p-3 md:col-span-2"
         >
           <div className="mb-3 flex items-center gap-2">
             <span className="text-sm font-semibold text-slate-800">{label}</span>
@@ -876,7 +894,7 @@ const ContractInteractor = () => {
       );
 
     return (
-      <section className="fade-up-delay rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+      <section className="fade-up-delay rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">
@@ -921,7 +939,7 @@ const ContractInteractor = () => {
                 <span className="shrink-0 text-slate-400">⌄</span>
               </button>
               {isApprovalTokenListOpen && tokenCount > 0 && (
-                <div className="absolute z-20 mt-2 max-h-64 w-full overflow-y-auto rounded-2xl border border-slate-200 bg-white py-1 shadow-xl">
+                <div className="absolute z-20 mt-2 max-h-64 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-xl">
                   {erc20TokenOptions.map((token) => {
                     const isSelected =
                       tokenSelectValue.toLowerCase() === token.address.toLowerCase();
@@ -1022,7 +1040,7 @@ const ContractInteractor = () => {
             </label>
             <button
               type="button"
-              className="min-h-10 rounded-xl border border-slate-900 bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+              className="min-h-10 rounded-xl border border-emerald-700 bg-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
               onClick={() => handleApproveErc20Token(signature)}
               disabled={isApproving || chainId === null || !selectedApprovalToken}
             >
@@ -1031,7 +1049,7 @@ const ContractInteractor = () => {
           </div>
         </div>
 
-        <div className="mt-4 rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-4">
+        <div className="mt-4 rounded-lg border border-dashed border-slate-200 bg-slate-50 p-4">
           <div className="mb-3 text-sm font-semibold text-slate-800">
             手动添加 Token
           </div>
@@ -1082,10 +1100,10 @@ const ContractInteractor = () => {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-6 py-10">
-      <div className="fade-up space-y-3">
+    <div className="tool-page">
+      <div className="tool-heading">
         <span className="text-xs uppercase tracking-[0.35em] text-slate-500">
-          EVM Toolkit
+          Chainbox
         </span>
         <h1 className="text-3xl font-semibold text-slate-900 md:text-4xl">
           合约交互
@@ -1127,7 +1145,7 @@ const ContractInteractor = () => {
       </div>
 
       <div className="fade-up-delay space-y-6">
-        <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
           <div className="mb-4">
             <h2 className="text-lg font-semibold text-slate-900">基础信息</h2>
           </div>
@@ -1193,16 +1211,16 @@ const ContractInteractor = () => {
           </div>
         </section>
 
-        <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-slate-900">选择已保存 ABI</h2>
+            <h2 className="text-lg font-semibold text-slate-900">合约 ABI</h2>
             <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-500">
               {savedAbis.length} 个
             </span>
           </div>
           {savedAbis.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-200 px-4 py-6 text-sm text-slate-500">
-              暂无 ABI，请先前往 ABI 管理页面添加。
+            <div className="rounded-lg border border-dashed border-slate-200 px-4 py-6 text-sm text-slate-500">
+              暂无保存的 ABI，可直接在下方拖拽文件导入。
             </div>
           ) : (
             <div className="grid gap-4 md:grid-cols-2">
@@ -1235,8 +1253,9 @@ const ContractInteractor = () => {
               </div>
             </div>
           )}
+          <AbiFileImport onImport={handleImportAbi} />
           {abiError && (
-            <div className="mt-3 rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+            <div className="mt-3 rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
               {abiError}
             </div>
           )}
@@ -1245,7 +1264,7 @@ const ContractInteractor = () => {
 
       {renderErc20ApprovalPanel()}
 
-      <section className="fade-up-delay rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
+      <section className="fade-up-delay rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold text-slate-900">函数列表</h2>
           <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-500">
@@ -1253,7 +1272,7 @@ const ContractInteractor = () => {
           </span>
         </div>
         {functions.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-sm text-slate-500">
+          <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-sm text-slate-500">
             请先选择 ABI
           </div>
         ) : (
@@ -1268,7 +1287,7 @@ const ContractInteractor = () => {
                 </span>
               </div>
               {readFunctions.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-sm text-slate-500">
+                <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-sm text-slate-500">
                   无只读函数
                 </div>
               ) : (
@@ -1283,9 +1302,9 @@ const ContractInteractor = () => {
                       <div key={item.signature} className="space-y-3">
                         <button
                           type="button"
-                          className={`w-full rounded-2xl border px-3 py-2 text-left text-sm transition ${
+                          className={`w-full rounded-lg border px-3 py-2 text-left text-sm transition ${
                             isExpanded
-                              ? "border-slate-900 bg-slate-900 text-white"
+                              ? "border-emerald-700 bg-emerald-700 text-white"
                               : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
                           }`}
                           onClick={() => handleToggleFunction(item.signature)}
@@ -1300,10 +1319,10 @@ const ContractInteractor = () => {
                           </div>
                         </button>
                         {isExpanded && (
-                          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                          <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
                             <div className="grid gap-3 md:grid-cols-2">
                               {item.inputs.length === 0 && (
-                                <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-4 text-sm text-slate-500 md:col-span-2">
+                                <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-4 text-sm text-slate-500 md:col-span-2">
                                   此函数无输入参数
                                 </div>
                               )}
@@ -1320,7 +1339,7 @@ const ContractInteractor = () => {
                             <div className="mt-4 flex flex-wrap gap-3">
                               <button
                                 type="button"
-                                className="rounded-xl border border-slate-900 bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
+                                className="rounded-xl border border-emerald-700 bg-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800"
                                 onClick={() => handleCall(item)}
                                 disabled={isFunctionLoading}
                               >
@@ -1329,7 +1348,7 @@ const ContractInteractor = () => {
                             </div>
 
                             {errorMessage && (
-                              <div className="mt-4 rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                              <div className="mt-4 rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
                                 {errorMessage}
                               </div>
                             )}
@@ -1404,7 +1423,7 @@ const ContractInteractor = () => {
                 </span>
               </div>
               {writeFunctions.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-sm text-slate-500">
+                <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-sm text-slate-500">
                   无写入函数
                 </div>
               ) : (
@@ -1420,9 +1439,9 @@ const ContractInteractor = () => {
                       <div key={item.signature} className="space-y-3">
                         <button
                           type="button"
-                          className={`w-full rounded-2xl border px-3 py-2 text-left text-sm transition ${
+                          className={`w-full rounded-lg border px-3 py-2 text-left text-sm transition ${
                             isExpanded
-                              ? "border-slate-900 bg-slate-900 text-white"
+                              ? "border-emerald-700 bg-emerald-700 text-white"
                               : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
                           }`}
                           onClick={() => handleToggleFunction(item.signature)}
@@ -1437,10 +1456,10 @@ const ContractInteractor = () => {
                           </div>
                         </button>
                         {isExpanded && (
-                          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                          <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
                             <div className="grid gap-3 md:grid-cols-2">
                               {item.inputs.length === 0 && (
-                                <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-4 text-sm text-slate-500 md:col-span-2">
+                                <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-4 text-sm text-slate-500 md:col-span-2">
                                   此函数无输入参数
                                 </div>
                               )}
@@ -1517,7 +1536,7 @@ const ContractInteractor = () => {
                             <div className="mt-4 flex flex-wrap gap-3">
                               <button
                                 type="button"
-                                className="rounded-xl border border-slate-900 bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
+                                className="rounded-xl border border-emerald-700 bg-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800"
                                 onClick={() => handleSend(item)}
                                 disabled={isFunctionLoading}
                               >
@@ -1526,7 +1545,7 @@ const ContractInteractor = () => {
                             </div>
 
                             {errorMessage && (
-                              <div className="mt-4 rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                              <div className="mt-4 rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
                                 {errorMessage}
                               </div>
                             )}
@@ -1595,7 +1614,7 @@ const ContractInteractor = () => {
       </section>
 
       {copyMessage && (
-        <div className="fixed right-6 top-6 z-50 rounded-2xl border border-slate-200 bg-white px-4 py-2 text-sm text-slate-700 shadow-[0_18px_40px_-28px_rgba(15,23,42,0.5)]">
+        <div className="fixed right-6 top-6 z-50 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm text-slate-700 shadow-sm">
           {copyMessage}
         </div>
       )}

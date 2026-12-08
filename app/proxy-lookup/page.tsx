@@ -1,10 +1,7 @@
+import { Suspense } from "react";
 import AppShell from "../components/AppShell";
-import ProxyLookup from "../components/ProxyLookup";
+import { InspectWorkspace } from "../components/Workspaces";
 
-export default function ProxyLookupPage() {
-  return (
-    <AppShell>
-      <ProxyLookup />
-    </AppShell>
-  );
+export default function Page() {
+  return <AppShell><Suspense fallback={<div className="workspace-loading">正在准备工具…</div>}><InspectWorkspace defaultTab="proxy" /></Suspense></AppShell>;
 }

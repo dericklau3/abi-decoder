@@ -1,418 +1,170 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { encodeManualTransactionData, parseManualFunctionSignature, type ManualEncodeParam } from "./transaction-encoder-utils";
+import { isIntegerParamType, type IntegerUnit } from "./contract-interaction-utils";
+import ToolIcon from "./ToolIcon";
 
-import {
-  encodeManualTransactionData,
-  parseManualFunctionSignature,
-  type ManualEncodeParam,
-} from "./transaction-encoder-utils";
-import {
-  isIntegerParamType,
-  type IntegerUnit,
-} from "./contract-interaction-utils";
+type ParamRow = ManualEncodeParam & { id: number; customType?: boolean };
+const parameterTypeGroups = [
+  { label: "基础类型", types: ["address", "bool", "string", "bytes", "bytes32"] },
+  { label: "整数", types: ["uint256", "uint128", "uint64", "uint32", "uint8", "int256", "int128", "int64", "int32", "int8"] },
+  { label: "数组", types: ["address[]", "uint256[]", "bytes32[]", "bytes[]", "string[]", "bool[]"] },
+];
+const commonParameterTypes = parameterTypeGroups.flatMap((group) => group.types);
+const createRow = (id: number): ParamRow => ({ id, type: "uint256", value: "", unit: "wei" });
+const isInteger = (type: string) => { try { return isIntegerParamType(type); } catch { return false; } };
 
-type ParamRow = ManualEncodeParam & {
-  id: number;
-};
-
-const integerUnits: IntegerUnit[] = ["wei", "gwei", "ether"];
-
-const createParamRow = (id: number): ParamRow => ({
-  id,
-  type: "uint256",
-  value: "",
-  unit: "wei",
-});
-
-const createParamRowsFromTypes = (
-  types: string[],
-  previousParams: ParamRow[],
-): ParamRow[] =>
-  types.map((type, index) => ({
-    id: index + 1,
-    type,
-    value:
-      previousParams[index]?.type === type ? previousParams[index]?.value ?? "" : "",
-    unit: previousParams[index]?.unit ?? "wei",
-  }));
-
-const getIsIntegerType = (type: string) => {
-  try {
-    return isIntegerParamType(type);
-  } catch {
-    return false;
-  }
-};
-
-const TransactionEncoder = () => {
+export default function TransactionEncoder() {
+  const [mode, setMode] = useState<"signature" | "manual">("signature");
   const [functionSignature, setFunctionSignature] = useState("");
   const [selector, setSelector] = useState("");
-  const [params, setParams] = useState<ParamRow[]>([createParamRow(1)]);
-  const [nextParamId, setNextParamId] = useState(2);
-  const [copyMessage, setCopyMessage] = useState("");
-
+  const [params, setParams] = useState<ParamRow[]>([createRow(1)]);
+  const [nextId, setNextId] = useState(2);
+  const [outputTab, setOutputTab] = useState<"data" | "payload">("data");
+  const [mobileView, setMobileView] = useState("edit");
+  const [feedback, setFeedback] = useState("");
+  const [attempted, setAttempted] = useState(false);
+  const activeSignature = mode === "signature" ? functionSignature : "";
+  const hasSignature = Boolean(activeSignature.trim());
   const signatureState = useMemo(() => {
-    try {
-      return {
-        info: parseManualFunctionSignature(functionSignature),
-        error: "",
-      };
-    } catch (err) {
-      return {
-        info: { selector: "", params: [] },
-        error: (err as Error).message,
-      };
-    }
-  }, [functionSignature]);
-
-  const signatureInfo = signatureState.info;
-  const hasFunctionSignature = Boolean(functionSignature.trim());
-  const displayedSelector = signatureInfo.selector || selector;
-  const hasPendingParamValues = params.some(
-    (param) => param.type.trim() && !param.value.trim(),
-  );
+    try { return { info: parseManualFunctionSignature(activeSignature), error: "" }; }
+    catch (error) { return { info: { selector: "", params: [] }, error: (error as Error).message }; }
+  }, [activeSignature]);
+  const displayedSelector = signatureState.info.selector || selector;
+  const pendingValues = params.some((param) => param.type.trim() && !param.value.trim());
   const encodingState = useMemo(() => {
-    if (signatureState.error) {
-      return { encoded: null, error: signatureState.error };
-    }
-    if (!displayedSelector.trim() && params.every((param) => !param.type.trim())) {
-      return { encoded: null, error: "" };
-    }
-    if (hasPendingParamValues) {
-      return { encoded: null, error: "" };
-    }
-
+    if (signatureState.error) return { encoded: null, error: signatureState.error };
+    if (pendingValues) return { encoded: null, error: "" };
+    if (!hasSignature && !selector.trim() && params.length === 1 && params[0].value === "") return { encoded: null, error: "" };
     try {
-      const activeParams = params
-        .map((param) => ({
-          type: param.type,
-          value: param.value,
-          unit: param.unit,
-        }))
-        .filter((param) => param.type.trim());
-      return {
-        encoded: encodeManualTransactionData({
-          functionSignature,
-          selector,
-          params: activeParams,
-        }),
-        error: "",
-      };
-    } catch (err) {
-      return { encoded: null, error: `编码失败：${(err as Error).message}` };
-    }
-  }, [
-    displayedSelector,
-    functionSignature,
-    hasPendingParamValues,
-    params,
-    selector,
-    signatureState.error,
-  ]);
-
+      return { encoded: encodeManualTransactionData({ functionSignature: activeSignature, selector, params: params.filter((param) => param.type.trim()) }), error: "" };
+    } catch (error) { return { encoded: null, error: `编码失败：${(error as Error).message}` }; }
+  }, [activeSignature, hasSignature, params, pendingValues, selector, signatureState.error]);
   const { encoded } = encodingState;
+  const error = encodingState.error || (attempted && pendingValues ? "请填写所有参数值。" : "");
+  const output = encoded?.[outputTab] ?? "";
+  const outputLines = useMemo(() => {
+    if (!encoded) return "";
+    const words = encoded.payload.slice(2).match(/.{1,64}/g) ?? [];
+    return outputTab === "data" && encoded.selector ? [encoded.selector, ...words].join("\n") : `0x${words.join("\n")}`;
+  }, [encoded, outputTab]);
 
   useEffect(() => {
-    if (!hasFunctionSignature || signatureState.error) {
-      return;
-    }
+    if (!feedback) return;
+    const timer = window.setTimeout(() => setFeedback(""), 2500);
+    return () => window.clearTimeout(timer);
+  }, [feedback]);
 
-    setParams((current) =>
-      createParamRowsFromTypes(
-        signatureInfo.params.map((param) => param.type),
-        current,
-      ),
-    );
-    setNextParamId(signatureInfo.params.length + 1);
-  }, [hasFunctionSignature, signatureInfo.params, signatureState.error]);
-
-  const updateParam = (
-    id: number,
-    patch: Partial<Omit<ParamRow, "id">>,
-  ) => {
-    setParams((current) =>
-      current.map((param) =>
-        param.id === id ? { ...param, ...patch } : param,
-      ),
-    );
-  };
-
-  const addParam = () => {
-    if (hasFunctionSignature) {
-      return;
-    }
-    setParams((current) => [...current, createParamRow(nextParamId)]);
-    setNextParamId((current) => current + 1);
-  };
-
-  const removeParam = (id: number) => {
-    if (hasFunctionSignature) {
-      return;
-    }
-    setParams((current) => current.filter((param) => param.id !== id));
-  };
-
-  const handleFunctionSignatureChange = (value: string) => {
+  function updateSignature(value: string) {
     setFunctionSignature(value);
-    setCopyMessage("");
-
-    if (!value.trim()) {
-      return;
-    }
-
+    setFeedback("");
+    setAttempted(false);
+    if (!value.trim()) return;
     try {
       const parsed = parseManualFunctionSignature(value);
-      setParams((current) => {
-        const nextParams = createParamRowsFromTypes(
-          parsed.params.map((param) => param.type),
-          current,
-        );
-        return nextParams.length > 0 ? nextParams : [];
-      });
-      setNextParamId(parsed.params.length + 1);
-    } catch {
-      setParams([]);
-    }
-  };
+      setParams((previous) => parsed.params.map((param, index) => ({ id: index + 1, type: param.type, value: previous[index]?.type === param.type ? previous[index].value : "", unit: previous[index]?.unit ?? "wei" })));
+      setNextId(parsed.params.length + 1);
+    } catch { /* Keep parameter input while a signature is being edited. */ }
+  }
 
-  const clearInputs = () => {
-    setFunctionSignature("");
+  function updateParam(id: number, patch: Partial<Omit<ParamRow, "id">>) {
+    setParams((previous) => previous.map((param) => param.id === id ? { ...param, ...patch } : param));
+    setFeedback("");
+  }
+
+  function loadExample() {
+    setMode("signature");
+    setFunctionSignature("transfer(address,uint256)");
     setSelector("");
-    setParams([createParamRow(1)]);
-    setNextParamId(2);
-    setCopyMessage("");
-  };
+    setParams([{ id: 1, type: "address", value: "0x742d35Cc6634C0532925a3b844Bc454e4438f44e", unit: "wei" }, { id: 2, type: "uint256", value: "1", unit: "ether" }]);
+    setNextId(3);
+    setFeedback("");
+    setAttempted(false);
+  }
 
-  const copyValue = async (value: string, label: string) => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopyMessage(`${label} 已复制`);
-    } catch {
-      setCopyMessage("复制失败，请手动复制");
-    }
-  };
+  function clear() {
+    setFunctionSignature(""); setSelector(""); setParams([createRow(1)]); setNextId(2); setAttempted(false); setFeedback(""); setMobileView("edit");
+  }
+
+  async function copy() {
+    if (!output) return;
+    try { await navigator.clipboard.writeText(output); setFeedback(`${outputTab === "data" ? "Calldata" : "Payload"} 已复制`); }
+    catch { setFeedback("复制失败，请手动复制"); }
+  }
+
+  function generate() {
+    setAttempted(true);
+    if (encoded) setMobileView("result");
+    else requestAnimationFrame(() => document.getElementById("encoder-error")?.scrollIntoView({ block: "nearest" }));
+  }
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-6 py-10">
-      <div className="fade-up space-y-3">
-        <span className="text-xs uppercase tracking-[0.35em] text-slate-500">
-          EVM Toolkit
-        </span>
-        <h1 className="text-3xl font-semibold text-slate-900 md:text-4xl">
-          交易编码
-        </h1>
-        <p className="max-w-2xl text-sm text-slate-600 md:text-base">
-          手动填写 ABI 参数类型和值，生成参数 payload 或完整交易 calldata。
-        </p>
+    <div className="tool-page">
+      <div className="tool-heading"><span>Chainbox</span><h1>编码</h1><p>填写函数签名与参数，生成 Calldata 或参数 Payload。</p></div>
+      <div onKeyDown={(event) => { if ((event.metaKey || event.ctrlKey) && event.key === "Enter") { event.preventDefault(); generate(); } }}>
+        <div className="encoder-mobile-tabs segmented-tabs" role="group" aria-label="编码视图">
+          <button type="button" aria-pressed={mobileView === "edit"} onClick={() => setMobileView("edit")}>编辑</button>
+          <button type="button" aria-pressed={mobileView === "result"} onClick={() => setMobileView("result")}>结果{encoded ? " · 已生成" : ""}</button>
+        </div>
+        {error && <div id="encoder-error" className="encoder-feedback error" role="alert">{error}</div>}
+        {feedback && <div className="encoder-feedback" role="status">{feedback}</div>}
+        <div className="encoder-layout" data-mobile-view={mobileView}>
+          <div className="encoder-input">
+            <div className="encoder-section">
+              <div className="section-title"><h2><span className="step-number">01</span>函数定义</h2><button className="text-button" type="button" onClick={loadExample}>加载示例 <ToolIcon name="arrow" size={13} /></button></div>
+              <div className="segmented-tabs" role="group" aria-label="函数输入方式">
+                <button type="button" aria-pressed={mode === "signature"} onClick={() => { setMode("signature"); setSelector(""); }}>函数签名</button>
+                <button type="button" aria-pressed={mode === "manual"} onClick={() => { setSelector(displayedSelector); setMode("manual"); }}>自定义 Selector</button>
+              </div>
+              {mode === "signature" ? <><label className="encoder-label" htmlFor="encoder-signature">函数签名</label><input className="encoder-field" id="encoder-signature" value={functionSignature} onChange={(event) => updateSignature(event.target.value)} placeholder="transfer(address,uint256)" spellCheck={false} /><div className="selector-info"><span>Selector</span>{signatureState.info.selector ? <><code>{signatureState.info.selector}</code><span className="selector-status"><ToolIcon name="check" size={12} />已识别</span></> : <span>填写签名后自动计算</span>}</div></> : <><label className="encoder-label" htmlFor="encoder-selector">Selector（可选）</label><input id="encoder-selector" className="encoder-field" value={selector} onChange={(event) => setSelector(event.target.value)} placeholder="0xa9059cbb" spellCheck={false} /><p className="encoder-hint">留空时仅编码参数；填写后生成完整 Calldata。</p></>}
+            </div>
+            <div className="encoder-section">
+              <div className="section-title"><h2><span className="step-number">02</span>参数 <span className="parameter-index">{params.length}</span></h2><button type="button" className="text-button" disabled={hasSignature} onClick={() => { setParams((previous) => [...previous, createRow(nextId)]); setNextId((previous) => previous + 1); }}><ToolIcon name="plus" size={14} />添加参数</button></div>
+              <div className="parameter-list">
+                {params.map((param, index) => <div key={param.id} className="parameter-card">
+                  <div className="parameter-card-top"><span className="parameter-index">#{index}</span><label htmlFor={`encoder-value-${param.id}`}>参数值</label><select
+                      className="encoder-field parameter-type"
+                      aria-label={`参数 ${index} 类型`}
+                      value={param.customType || !commonParameterTypes.includes(param.type) ? "custom" : param.type}
+                      disabled={hasSignature}
+                      onChange={(event) => {
+                        const type = event.target.value;
+                        updateParam(param.id, type === "custom" ? { type: "(address,uint256)", value: "", customType: true } : { type, customType: false });
+                      }}
+                    >
+                      {parameterTypeGroups.map((group) => <optgroup key={group.label} label={group.label}>
+                        {group.types.map((type) => <option key={type} value={type}>{type}</option>)}
+                      </optgroup>)}
+                      <option value="custom">自定义类型…</option>
+                    </select><button type="button" className="icon-button" aria-label={`删除参数 ${index}`} disabled={hasSignature} onClick={() => setParams((previous) => previous.filter(({ id }) => id !== param.id))}><ToolIcon name="trash" size={14} /></button></div>
+                  {(param.customType || !commonParameterTypes.includes(param.type)) && <input
+                    className="encoder-field mb-3"
+                    aria-label={`参数 ${index} 自定义类型`}
+                    value={param.type}
+                    disabled={hasSignature}
+                    onChange={(event) => updateParam(param.id, { type: event.target.value })}
+                    placeholder="结构体示例：(address,uint256)"
+                    spellCheck={false}
+                  />}
+                  <div className="parameter-value-row"><textarea id={`encoder-value-${param.id}`} className="encoder-field" value={param.value} onChange={(event) => updateParam(param.id, { value: event.target.value })} placeholder={param.type === "address" ? "0x…" : param.type.startsWith("(") ? '例如 ["0x0000000000000000000000000000000000000001", "100"]' : param.type.includes("[") ? 'JSON，例如 ["1", "2"]' : "输入参数值"} spellCheck={false} />{isInteger(param.type) && <select className="encoder-field parameter-unit" aria-label={`参数 ${index} 单位`} value={param.unit ?? "wei"} onChange={(event) => updateParam(param.id, { unit: event.target.value as IntegerUnit })}>{["wei", "gwei", "ether"].map((unit) => <option key={unit}>{unit}</option>)}</select>}</div>
+                </div>)}
+                {params.length === 0 && <p className="encoder-hint">当前无参数。无参函数可直接生成编码。</p>}
+              </div>
+              <p className="encoder-hint">数组与 tuple 使用 JSON 格式。整数可选择 wei、gwei 或 ether。</p>
+            </div>
+            <div className="encoder-actions"><button type="button" className="primary-button" onClick={generate}>生成编码<ToolIcon name="arrow" size={16} /></button><kbd>⌘ ↵</kbd><button type="button" className="text-button" onClick={clear}>清空</button></div>
+          </div>
+          <section className="encoder-output" aria-label="编码结果">
+            <div className="section-title"><h2>编码结果</h2><span className={`result-status ${encoded ? "" : "is-empty"}`}><span className="status-dot" />{encoded ? "已生成" : "等待输入"}</span></div>
+            <div className="segmented-tabs" role="group" aria-label="输出格式"><button type="button" aria-pressed={outputTab === "data"} onClick={() => setOutputTab("data")}>Calldata</button><button type="button" aria-pressed={outputTab === "payload"} onClick={() => setOutputTab("payload")}>参数 Payload</button></div>
+            <div className="output-code">{encoded ? <pre aria-label="编码内容">{outputLines}</pre> : <div className="code-empty"><ToolIcon name="code" size={32} /><p>编码结果会显示在这里</p><small>填写左侧参数，或加载一个示例<br />开始生成 Calldata</small></div>}</div>
+            <div className="result-actions"><button type="button" className="primary-button" disabled={!encoded} onClick={copy}><ToolIcon name="copy" size={14} />复制 {outputTab === "data" ? "Calldata" : "Payload"}</button></div>
+            <dl className="result-meta"><div><dt>函数</dt><dd>{activeSignature || "—"}</dd></div><div><dt>Selector</dt><dd>{encoded?.selector || "—"}</dd></div><div><dt>数据长度</dt><dd>{encoded ? `${(output.length - 2) / 2} bytes` : "—"}</dd></div><div><dt>参数数量</dt><dd>{params.filter((param) => param.type.trim()).length}</dd></div></dl>
+            <div className="local-note"><ToolIcon name="check" size={13} />编码在本地完成，无需连接钱包</div>
+          </section>
+        </div>
       </div>
-
-      <section className="fade-up-delay rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
-        <div className="grid gap-4 md:grid-cols-2">
-          <div>
-            <label className="mb-2 block text-sm font-medium text-slate-700">
-              函数签名
-            </label>
-            <input
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-sm text-slate-700 shadow-sm focus:border-slate-400 focus:outline-none"
-              value={functionSignature}
-              onChange={(event) => handleFunctionSignatureChange(event.target.value)}
-              onInput={(event) => handleFunctionSignatureChange(event.currentTarget.value)}
-              placeholder="transfer(address,uint256)"
-            />
-            <p className="mt-2 text-xs text-slate-500">
-              填写后自动推导 selector；留空时可手填 selector 或只输出参数 payload。
-            </p>
-          </div>
-
-          <div>
-            <label className="mb-2 block text-sm font-medium text-slate-700">
-              selector
-            </label>
-            <input
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-sm text-slate-700 shadow-sm read-only:bg-slate-50 focus:border-slate-400 focus:outline-none"
-              value={displayedSelector}
-              readOnly={Boolean(signatureInfo.selector)}
-              onChange={(event) => setSelector(event.target.value)}
-              onInput={(event) => setSelector(event.currentTarget.value)}
-              placeholder="0xa9059cbb"
-            />
-            <p className="mt-2 text-xs text-slate-500">
-              如果同时填写函数签名，会优先使用函数签名推导出的 selector。
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-6">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold text-slate-900">参数</h2>
-            <button
-              type="button"
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 shadow-sm transition hover:border-slate-300 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
-              onClick={addParam}
-              disabled={hasFunctionSignature}
-            >
-              添加参数
-            </button>
-          </div>
-
-          <div className="space-y-3">
-            {params.map((param, index) => {
-              const isInteger = getIsIntegerType(param.type);
-              return (
-                <div
-                  key={param.id}
-                  className="grid gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 md:grid-cols-[minmax(160px,220px)_1fr_120px_auto]"
-                >
-                  <div>
-                    <label className="mb-2 block text-xs font-semibold text-slate-500">
-                      type #{index}
-                    </label>
-                    <input
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-sm text-slate-700 shadow-sm focus:border-slate-400 focus:outline-none"
-                      value={param.type}
-                      disabled={hasFunctionSignature}
-                      onChange={(event) =>
-                        updateParam(param.id, { type: event.target.value })
-                      }
-                      onInput={(event) =>
-                        updateParam(param.id, { type: event.currentTarget.value })
-                      }
-                      placeholder="uint256 / address / uint256[]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-2 block text-xs font-semibold text-slate-500">
-                      value
-                    </label>
-                    <textarea
-                      className="h-10 min-h-10 w-full resize-y rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-sm text-slate-700 shadow-sm focus:border-slate-400 focus:outline-none"
-                      value={param.value}
-                      onChange={(event) =>
-                        updateParam(param.id, { value: event.target.value })
-                      }
-                      onInput={(event) =>
-                        updateParam(param.id, { value: event.currentTarget.value })
-                      }
-                      placeholder='数组/tuple 可填 JSON，例如 ["1","2"]'
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-2 block text-xs font-semibold text-slate-500">
-                      unit
-                    </label>
-                    <select
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm disabled:bg-slate-100 disabled:text-slate-400"
-                      value={param.unit ?? "wei"}
-                      disabled={!isInteger}
-                      onChange={(event) =>
-                        updateParam(param.id, {
-                          unit: event.target.value as IntegerUnit,
-                        })
-                      }
-                    >
-                      {integerUnits.map((unit) => (
-                        <option key={unit} value={unit}>
-                          {unit}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="flex items-end">
-                    <button
-                      type="button"
-                      className="rounded-xl border border-rose-100 bg-white px-3 py-2 text-sm font-medium text-rose-600 shadow-sm transition hover:border-rose-200 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40"
-                      onClick={() => removeParam(param.id)}
-                      disabled={hasFunctionSignature || params.length === 1}
-                    >
-                      删除
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="mt-6 flex flex-wrap gap-3">
-          <button
-            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 shadow-sm transition hover:border-slate-300 hover:text-slate-800"
-            onClick={clearInputs}
-            type="button"
-          >
-            清除输入
-          </button>
-        </div>
-      </section>
-
-      {encodingState.error && (
-        <div className="rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700 shadow-sm">
-          {encodingState.error}
-        </div>
-      )}
-
-      {copyMessage && (
-        <div className="rounded-2xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 shadow-sm">
-          {copyMessage}
-        </div>
-      )}
-
-      {encoded && (
-        <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-semibold text-slate-900">编码结果</h2>
-              <p className="mt-1 text-xs text-slate-500">
-                完整 data = selector + 参数 payload；无 selector 时两者相同。
-              </p>
-            </div>
-            {encoded.selector && (
-              <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 font-mono text-xs text-slate-700">
-                {encoded.selector}
-              </span>
-            )}
-          </div>
-
-          <div className="mt-5 space-y-4">
-            <div>
-              <div className="mb-2 flex items-center justify-between gap-3">
-                <p className="text-sm font-medium text-slate-700">完整 data</p>
-                <button
-                  type="button"
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
-                  onClick={() => copyValue(encoded.data, "完整 data")}
-                >
-                  复制
-                </button>
-              </div>
-              <pre className="max-h-56 overflow-auto rounded-2xl border border-slate-200 bg-slate-50 p-4 font-mono text-xs text-slate-700">
-                {encoded.data}
-              </pre>
-            </div>
-
-            <div>
-              <div className="mb-2 flex items-center justify-between gap-3">
-                <p className="text-sm font-medium text-slate-700">参数 payload</p>
-                <button
-                  type="button"
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
-                  onClick={() => copyValue(encoded.payload, "参数 payload")}
-                >
-                  复制
-                </button>
-              </div>
-              <pre className="max-h-56 overflow-auto rounded-2xl border border-slate-200 bg-slate-50 p-4 font-mono text-xs text-slate-700">
-                {encoded.payload}
-              </pre>
-            </div>
-          </div>
-        </section>
-      )}
     </div>
   );
-};
-
-export default TransactionEncoder;
+}

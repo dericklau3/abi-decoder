@@ -1,128 +1,89 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useWallet } from "./wallet/WalletProvider";
 import Link from "next/link";
+import Image from "next/image";
+import chainboxIcon from "../../public/brand/chainbox.png";
 import { usePathname } from "next/navigation";
+import { getToolForPath, tools } from "./tool-navigation";
+import ToolIcon from "./ToolIcon";
 
-type NavItem = {
-  name: string;
-  href: string;
-};
-
-const navItems: NavItem[] = [
-  { name: "交易解码", href: "/" },
-  { name: "交易编码", href: "/transaction-encoder" },
-  { name: "转换", href: "/address" },
-  { name: "Time", href: "/time" },
-  { name: "JSON 格式化", href: "/json-formatter" },
-  { name: "合约地址", href: "/contract-address" },
-  { name: "合约交互", href: "/contract-interaction" },
-  { name: "StorageLayout", href: "/storage-layout" },
-  { name: "relationship", href: "/relationship" },
-  { name: "批量操作", href: "/batch" },
-  { name: "Proxy 查询", href: "/proxy-lookup" },
-  { name: "RPC 检查", href: "/rpc-check" },
-  { name: "ABI 管理", href: "/abi-manager" },
-  { name: "Selector 映射", href: "/abi-selectors" },
-];
-
-const walletButtonClass =
-  "rounded-2xl border border-slate-200 bg-white/90 px-4 py-2 text-sm font-semibold text-slate-700 shadow-[0_16px_35px_-24px_rgba(15,23,42,0.75)] backdrop-blur transition hover:border-slate-300 hover:bg-white hover:text-slate-950 disabled:cursor-not-allowed disabled:opacity-60";
-
-const WalletConnectControl = () => {
+function WalletConnectControl() {
   const { account, chainId, networkName, openWalletModal, isConnecting } = useWallet();
   return (
-    <div className="flex items-center gap-2">
-      {account && chainId !== null && <button className={walletButtonClass} type="button" onClick={openWalletModal}>{networkName || `Chain #${chainId}`}</button>}
-      <button className={walletButtonClass} type="button" onClick={openWalletModal}>
-        {account ? `${account.slice(0, 6)}...${account.slice(-4)}` : isConnecting ? "连接中…" : "Connect Wallet"}
+    <div className="wallet-controls">
+      {account && chainId !== null && <button className="cb-button network-button" type="button" onClick={openWalletModal}><span className="status-dot" />{networkName || `Chain #${chainId}`}</button>}
+      <button className="cb-button wallet-button" type="button" onClick={openWalletModal}>
+        <ToolIcon name="wallet" />
+        <span>{account ? `${account.slice(0, 6)}…${account.slice(-4)}` : isConnecting ? "连接中…" : "连接钱包"}</span>
       </button>
     </div>
   );
-};
+}
 
-const AppShell = ({ children }: { children: React.ReactNode }) => {
+export default function AppShell({ children }: { children: React.ReactNode }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const pathname = usePathname();
+  const active = getToolForPath(pathname);
+  const sidebarRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsSidebarOpen(false);
+      }
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, []);
+
+  useEffect(() => {
+    if (!isSidebarOpen) return;
+    const previous = document.activeElement as HTMLElement | null;
+    const oldOverflow = document.body.style.overflow;
+    if (window.innerWidth < 1024) document.body.style.overflow = "hidden";
+    sidebarRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+    const trapFocus = (event: KeyboardEvent) => {
+      if (event.key !== "Tab" || window.innerWidth >= 1024) return;
+      const controls = sidebarRef.current?.querySelectorAll<HTMLElement>("a[href], button, input");
+      if (!controls?.length) return;
+      const first = controls[0], last = controls[controls.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    };
+    window.addEventListener("keydown", trapFocus);
+    return () => {
+      document.body.style.overflow = oldOverflow;
+      window.removeEventListener("keydown", trapFocus);
+      previous?.focus();
+    };
+  }, [isSidebarOpen]);
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(15,23,42,0.08),_transparent_55%),linear-gradient(180deg,_#f8fafc,_#eef2ff_40%,_#f8fafc_100%)]">
-      <div className="flex min-h-screen">
-        <aside
-          className={`fixed inset-y-0 left-0 z-40 w-64 border-r border-slate-200 bg-white/90 px-5 py-6 shadow-[0_20px_50px_-35px_rgba(15,23,42,0.45)] backdrop-blur transition-transform lg:static lg:translate-x-0 ${
-            isSidebarOpen ? "translate-x-0" : "-translate-x-full"
-          }`}
-        >
-          <div className="mb-8 flex items-center justify-between">
-            <div>
-              <p className="text-xs uppercase tracking-[0.35em] text-slate-400">
-                Navigation
-              </p>
-              <p className="text-base font-semibold text-slate-900">EVM Toolkit</p>
-            </div>
-            <button
-              type="button"
-              className="rounded-full border border-slate-200 px-2 py-1 text-xs text-slate-500 transition hover:border-slate-300 hover:text-slate-700 lg:hidden"
-              onClick={() => setIsSidebarOpen(false)}
-              aria-label="关闭侧边栏"
-            >
-              ×
-            </button>
-          </div>
-          <nav className="space-y-2">
-            {navItems.map((item) => {
-              const isActive = pathname === item.href;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`flex items-center justify-between rounded-2xl border px-3 py-2 text-sm font-medium transition ${
-                    isActive
-                      ? "border-slate-900 bg-slate-900 text-white"
-                      : "border-transparent bg-slate-50 text-slate-600 hover:border-slate-200 hover:bg-white"
-                  }`}
-                  onClick={() => setIsSidebarOpen(false)}
-                >
-                  <span>{item.name}</span>
-                </Link>
-              );
-            })}
-          </nav>
-        </aside>
-
-        {isSidebarOpen && (
-          <button
-            type="button"
-            className="fixed inset-0 z-30 bg-slate-900/20 backdrop-blur-sm lg:hidden"
-            onClick={() => setIsSidebarOpen(false)}
-            aria-label="关闭侧边栏遮罩"
-          />
-        )}
-
-        <main className="relative flex-1">
-          <div className="pointer-events-none absolute left-6 top-6 z-20 lg:hidden">
-            <button
-              type="button"
-              className="pointer-events-auto rounded-2xl border border-slate-200 bg-white/80 px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm backdrop-blur transition hover:border-slate-300"
-              onClick={() => setIsSidebarOpen(true)}
-              aria-label="打开侧边栏"
-            >
-              ☰ 侧边栏
-            </button>
-          </div>
-
-          <div className="pointer-events-none absolute right-6 top-6 z-20">
-            <div className="pointer-events-auto">
-              <WalletConnectControl />
-            </div>
-          </div>
-
-          <div className="pt-16 lg:pt-0">{children}</div>
-        </main>
+    <div className="chainbox-app">
+      <aside ref={sidebarRef} id="chainbox-sidebar" aria-label="工具导航" className={`chainbox-sidebar ${isSidebarOpen ? "is-open" : ""}`}>
+        <div className="brand-row">
+          <Link href="/" className="brand" onClick={() => setIsSidebarOpen(false)} aria-label="Chainbox 首页"><Image src={chainboxIcon} width={36} height={36} alt="" className="brand-icon" priority /><span>Chainbox<small>链上开发工具</small></span></Link>
+          <button type="button" className="icon-button mobile-only" aria-label="关闭侧边栏" onClick={() => setIsSidebarOpen(false)}><ToolIcon name="close" /></button>
+        </div>
+        <nav className="sidebar-nav" aria-label="主导航">
+          {["常用", "链上", "实用"].map((group) => {
+            const items = tools.filter((tool) => tool.group === group);
+            return items.length > 0 && <div className="nav-group" key={group}><p className="nav-group-label">{group}</p>{items.map((tool) => <Link key={tool.id} href={tool.href} aria-current={active?.id === tool.id ? "page" : undefined} className={`nav-link ${active?.id === tool.id ? "is-active" : ""}`} onClick={() => setIsSidebarOpen(false)}><ToolIcon name={tool.icon} /><span>{tool.name}</span>{active?.id === tool.id && <span className="nav-active-dot" />}</Link>)}</div>;
+          })}
+        </nav>
+        <div className="sidebar-bottom"><a href="https://github.com/dericklau3/abi-decoder" target="_blank" rel="noreferrer" className="sidebar-github">GitHub <span aria-hidden="true">↗</span></a><p>Built for the everyday onchain.</p></div>
+      </aside>
+      {isSidebarOpen && <button className="sidebar-backdrop" type="button" aria-label="关闭侧边栏遮罩" onClick={() => setIsSidebarOpen(false)} />}
+      <div className="chainbox-main">
+        <header className="chainbox-topbar">
+          <div className="topbar-location"><button className="icon-button mobile-only" type="button" aria-label="打开侧边栏" aria-expanded={isSidebarOpen} aria-controls="chainbox-sidebar" onClick={() => setIsSidebarOpen(true)}><ToolIcon name="menu" /></button><span className="breadcrumb-brand">Chainbox</span><span className="breadcrumb-divider">/</span><span>{active?.name ?? "工具"}</span></div>
+          <WalletConnectControl />
+        </header>
+        <main id="main-content" className="chainbox-content">{children}</main>
+        <footer className="chainbox-footer"><span><span className="status-dot" />Chainbox</span><span>专注每一次链上操作</span></footer>
       </div>
     </div>
   );
-};
-
-export default AppShell;
+}
