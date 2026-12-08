@@ -3,7 +3,9 @@ import { Interface } from "ethers";
 import { legacyUniswapV3RouterAbi } from "./default-abis";
 
 import {
+  deleteSavedAbi,
   hasDuplicateAbiName,
+  isDefaultAbiName,
   loadSavedAbis,
   normalizeSavedAbiList,
   upsertSavedAbiByName,
@@ -117,11 +119,24 @@ describe("default ABI migration", () => {
     expect(loadSavedAbis(storage)).toEqual(list);
   });
 
-  test("does not re-add deliberately deleted defaults after migration", () => {
-    const storage = makeStorage();
-    const list = loadSavedAbis(storage).filter((item) => item.name !== "ERC721");
+  test("restores missing defaults even for previously seeded browsers", () => {
+    const storage = makeStorage({ "chainbox:default-abis:v1": "1" });
+    const original = loadSavedAbis(storage);
+    const list = original.filter((item) => item.name !== "ERC721");
     storage.setItem("abiList", JSON.stringify(list));
-    expect(loadSavedAbis(storage)).toEqual(list);
+    expect(loadSavedAbis(storage)).toEqual([original[1], ...list]);
+  });
+
+  test("protects all four defaults but permits deleting custom ABIs", () => {
+    const list = [...loadSavedAbis(makeStorage()), { name: "Vault", abi: "[]" }];
+    for (let index = 0; index < names.length; index += 1) {
+      expect(isDefaultAbiName(list[index].name)).toBe(true);
+      expect(deleteSavedAbi(list, index)).toBe(list);
+    }
+    expect(isDefaultAbiName("Vault")).toBe(false);
+    expect(deleteSavedAbi(list, 4)).toEqual(list.slice(0, 4));
+    expect(deleteSavedAbi(list, -1)).toBe(list);
+    expect(isDefaultAbiName(" ERC20 ")).toBe(true);
   });
 
   test("upgrades only the unchanged legacy V3 default and its current selection", () => {
@@ -132,18 +147,19 @@ describe("default ABI migration", () => {
       "chainbox:default-abis:v1": "1",
     });
     const list = loadSavedAbis(storage);
-    expect(list.length).toBe(2);
-    expect(new Interface(list[0].abi).getFunction("exactInputSingle")?.selector).toBe("0x04e45aaf");
-    expect(storage.getItem("currentAbi")).toBe(list[0].abi);
-    expect(list[1]).toEqual({ name: "Vault", abi: "[]" });
+    expect(list.length).toBe(5);
+    const router = list.find((item) => item.name === "UniswapV3Router")!;
+    expect(new Interface(router.abi).getFunction("exactInputSingle")?.selector).toBe("0x04e45aaf");
+    expect(storage.getItem("currentAbi")).toBe(router.abi);
+    expect(list[4]).toEqual({ name: "Vault", abi: "[]" });
     expect(loadSavedAbis(storage)).toEqual(list);
   });
 
-  test("does not replace custom or restore deleted V3 ABIs", () => {
+  test("preserves custom V3 content and restores deleted V3 defaults", () => {
     const custom = [{ name: "UniswapV3Router", abi: "[]" }];
     const storage = makeStorage({ abiList: JSON.stringify(custom), "chainbox:default-abis:v1": "1" });
-    expect(loadSavedAbis(storage)).toEqual(custom);
-    expect(loadSavedAbis(makeStorage({ abiList: "[]", "chainbox:default-abis:v1": "1" }))).toEqual([]);
+    expect(loadSavedAbis(storage).filter((item) => item.name === "UniswapV3Router")).toEqual(custom);
+    expect(loadSavedAbis(makeStorage({ abiList: "[]", "chainbox:default-abis:v1": "1" })).map((item) => item.name)).toEqual(names);
   });
 
   test("recovers from malformed storage", () => {

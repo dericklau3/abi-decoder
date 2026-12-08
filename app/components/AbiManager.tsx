@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 
 import {
+  deleteSavedAbi,
   hasDuplicateAbiName,
+  isDefaultAbiName,
   loadSavedAbis,
   upsertSavedAbiByName,
   type SavedAbi,
@@ -112,6 +114,11 @@ const AbiManager = () => {
       setErrorMessage("请输入 ABI 名称与内容");
       return;
     }
+    const selected = selectedIndex === null ? undefined : savedAbis[selectedIndex];
+    if (selected && isDefaultAbiName(selected.name) && normalizedName !== selected.name.trim()) {
+      setErrorMessage("默认 ABI 不可改名，请使用另存为新 ABI");
+      return;
+    }
     if (hasDuplicateAbiName(savedAbis, normalizedName, selectedIndex ?? undefined)) {
       setErrorMessage(`ABI 名称「${normalizedName}」已存在，请换一个名称`);
       return;
@@ -161,7 +168,8 @@ const AbiManager = () => {
   };
 
   const handleDelete = (index: number) => {
-    const nextList = savedAbis.filter((_, idx) => idx !== index);
+    const nextList = deleteSavedAbi(savedAbis, index);
+    if (nextList === savedAbis) return;
     persistAbiList(nextList);
     if (selectedIndex === index) {
       resetSelection();
@@ -251,21 +259,30 @@ const AbiManager = () => {
                 >
                   {savedAbi.name}
                 </span>
-                <button
-                  type="button"
-                  className={`text-sm transition ${
-                    selectedIndex === index
-                      ? "text-white/70 hover:text-white"
-                      : "text-slate-400 hover:text-rose-500"
-                  }`}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    handleDelete(index);
-                  }}
-                  aria-label={`删除 ${savedAbi.name}`}
-                >
-                  ×
-                </button>
+                {isDefaultAbiName(savedAbi.name) ? (
+                  <span
+                    className={`shrink-0 text-xs ${selectedIndex === index ? "text-white/70" : "text-slate-400"}`}
+                    title="默认 ABI，不可删除"
+                  >
+                    默认
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    className={`text-sm transition ${
+                      selectedIndex === index
+                        ? "text-white/70 hover:text-white"
+                        : "text-slate-400 hover:text-rose-500"
+                    }`}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      handleDelete(index);
+                    }}
+                    aria-label={`删除 ${savedAbi.name}`}
+                  >
+                    ×
+                  </button>
+                )}
               </div>
             ))}
             {savedAbis.length === 0 && (

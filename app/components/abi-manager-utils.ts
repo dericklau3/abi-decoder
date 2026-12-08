@@ -58,12 +58,20 @@ export const upsertSavedAbiByName = (
   };
 };
 
+export const isDefaultAbiName = (name: string): boolean =>
+  defaultAbis.some((item) => item.name === name.trim());
+
+export const deleteSavedAbi = (savedAbis: SavedAbi[], index: number): SavedAbi[] => {
+  const item = savedAbis[index];
+  if (!item || isDefaultAbiName(item.name)) return savedAbis;
+  return savedAbis.filter((_, itemIndex) => itemIndex !== index);
+};
+
 const ABI_LIST_KEY = "abiList";
-const DEFAULT_ABIS_SEEDED_KEY = "chainbox:default-abis:v1";
 const ROUTER02_MIGRATED_KEY = "chainbox:default-abis:v2";
 
-// Seed once per browser, including existing users. Never replace a saved ABI
-// with the same name, and respect later edits/deletions.
+// Ensure every browser always has all four default ABI names. Preserve existing
+// ABI content and custom entries, including edits to the built-in definitions.
 export const loadSavedAbis = (
   storage: Pick<Storage, "getItem" | "setItem">,
 ): SavedAbi[] => {
@@ -89,11 +97,9 @@ export const loadSavedAbis = (
     }
     storage.setItem(ROUTER02_MIGRATED_KEY, "1");
   }
-  if (storage.getItem(DEFAULT_ABIS_SEEDED_KEY) === "1") return saved;
-
   const missing = defaultAbis.filter((item) => !hasDuplicateAbiName(saved, item.name));
+  if (missing.length === 0) return saved;
   const seeded = [...missing, ...saved];
   storage.setItem(ABI_LIST_KEY, JSON.stringify(seeded));
-  storage.setItem(DEFAULT_ABIS_SEEDED_KEY, "1");
   return seeded;
 };
