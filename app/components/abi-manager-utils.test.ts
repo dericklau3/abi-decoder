@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { Interface } from "ethers";
+import { legacyUniswapV3RouterAbi } from "./default-abis";
 
 import {
   hasDuplicateAbiName,
@@ -95,9 +96,14 @@ describe("default ABI migration", () => {
     expect(erc721.getEvent("Transfer")?.inputs[2].indexed).toBe(true);
     expect(v2.getFunction("swapExactTokensForTokens")?.selector).toBe("0x38ed1739");
     expect(v2.getFunction("getAmountsOut")?.selector).toBe("0xd06ca61f");
-    expect(v3.getFunction("exactInputSingle")?.selector).toBe("0x414bf389");
-    expect(v3.getFunction("exactInput")?.selector).toBe("0xc04b8d59");
-    expect(v3.getFunction("multicall")?.selector).toBe("0xac9650d8");
+    expect(v3.getFunction("exactInputSingle")?.selector).toBe("0x04e45aaf");
+    expect(v3.getFunction("exactInput")?.selector).toBe("0xb858183f");
+    expect(v3.getFunction("multicall(bytes[])")?.selector).toBe("0xac9650d8");
+    expect(v3.getFunction("multicall(uint256,bytes[])")?.selector).toBe("0x5ae401dc");
+    expect(v3.getFunction("multicall(bytes32,bytes[])")?.selector).toBe("0x1f0464d1");
+    expect(v3.fragments.filter((item) => item.type === "function").length).toBe(39);
+    expect(v3.getFunction("checkOracleSlippage(bytes,uint24,uint32)")).not.toBeNull();
+    expect(v3.getFunction("exactInputSingle((address,address,uint24,address,uint256,uint256,uint256,uint160))")).toBeNull();
   });
 
   test("preserves existing ABI names, content and current selection", () => {
@@ -116,6 +122,28 @@ describe("default ABI migration", () => {
     const list = loadSavedAbis(storage).filter((item) => item.name !== "ERC721");
     storage.setItem("abiList", JSON.stringify(list));
     expect(loadSavedAbis(storage)).toEqual(list);
+  });
+
+  test("upgrades only the unchanged legacy V3 default and its current selection", () => {
+    const old = { name: "UniswapV3Router", abi: legacyUniswapV3RouterAbi };
+    const storage = makeStorage({
+      abiList: JSON.stringify([old, { name: "Vault", abi: "[]" }]),
+      currentAbi: old.abi,
+      "chainbox:default-abis:v1": "1",
+    });
+    const list = loadSavedAbis(storage);
+    expect(list.length).toBe(2);
+    expect(new Interface(list[0].abi).getFunction("exactInputSingle")?.selector).toBe("0x04e45aaf");
+    expect(storage.getItem("currentAbi")).toBe(list[0].abi);
+    expect(list[1]).toEqual({ name: "Vault", abi: "[]" });
+    expect(loadSavedAbis(storage)).toEqual(list);
+  });
+
+  test("does not replace custom or restore deleted V3 ABIs", () => {
+    const custom = [{ name: "UniswapV3Router", abi: "[]" }];
+    const storage = makeStorage({ abiList: JSON.stringify(custom), "chainbox:default-abis:v1": "1" });
+    expect(loadSavedAbis(storage)).toEqual(custom);
+    expect(loadSavedAbis(makeStorage({ abiList: "[]", "chainbox:default-abis:v1": "1" }))).toEqual([]);
   });
 
   test("recovers from malformed storage", () => {

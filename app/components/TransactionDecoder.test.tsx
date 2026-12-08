@@ -240,7 +240,15 @@ class FakeElement extends FakeNode {
     this.attributes.delete(name);
   }
 
+  selected = false;
+  defaultSelected = false;
+
+  get options() {
+    return this.querySelectorAll("option");
+  }
+
   get value() {
+    if (this.tagName === "OPTION") return this.getAttribute("value") ?? this.textContent;
     return this.currentValue;
   }
 
@@ -497,6 +505,15 @@ afterEach(() => {
 });
 
 describe("TransactionDecoder", () => {
+  test("makes the default ABIs available in the saved ABI dropdown", async () => {
+    const { container } = renderDecoder();
+    await flushEffects();
+    const options = container.querySelectorAll("option").map((option) => option.textContent);
+    for (const name of ["ERC20", "ERC721", "UniswapV2Router", "UniswapV3Router"]) {
+      expect(options).toContain(name);
+    }
+  });
+
   test("refreshes rough decode output after decoded input is replaced", async () => {
     const firstCalldata = `0x12345678${word("01")}`;
     const secondCalldata = `0xaabbccdd${word("02")}`;

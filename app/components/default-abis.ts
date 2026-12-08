@@ -1,7 +1,7 @@
 import { parseAbi } from "viem";
 
 // Standard token interfaces with metadata; routers follow Uniswap v2-periphery
-// IUniswapV2Router02 and v3-periphery SwapRouter (not SwapRouter02).
+// IUniswapV2Router02 and swap-router-contracts SwapRouter02.
 const erc20 = parseAbi([
   "function name() view returns (string)",
   "function symbol() view returns (string)",
@@ -63,7 +63,8 @@ const uniswapV2Router = parseAbi([
   "function getAmountsIn(uint256 amountOut, address[] path) view returns (uint256[] amounts)",
 ]);
 
-const uniswapV3Router = parseAbi([
+// Legacy ABI is retained only to recognize unmodified browser defaults.
+const legacyUniswapV3Router = parseAbi([
   "constructor(address _factory, address _WETH9)",
   "function factory() view returns (address)",
   "function WETH9() view returns (address)",
@@ -84,7 +85,53 @@ const uniswapV3Router = parseAbi([
   "function selfPermitAllowedIfNecessary(address token, uint256 nonce, uint256 expiry, uint8 v, bytes32 r, bytes32 s) payable",
 ]);
 
+// SwapRouter02: verified Ethereum deployment 0x68b3465833fb72A70ecDF485E0e4C7bD8665Fc45.
+const uniswapV3Router = parseAbi([
+  "constructor(address _factoryV2, address factoryV3, address _positionManager, address _WETH9)",
+  "function factory() view returns (address)",
+  "function WETH9() view returns (address)",
+  "function exactInputSingle((address tokenIn, address tokenOut, uint24 fee, address recipient, uint256 amountIn, uint256 amountOutMinimum, uint160 sqrtPriceLimitX96) params) payable returns (uint256 amountOut)",
+  "function exactInput((bytes path, address recipient, uint256 amountIn, uint256 amountOutMinimum) params) payable returns (uint256 amountOut)",
+  "function exactOutputSingle((address tokenIn, address tokenOut, uint24 fee, address recipient, uint256 amountOut, uint256 amountInMaximum, uint160 sqrtPriceLimitX96) params) payable returns (uint256 amountIn)",
+  "function exactOutput((bytes path, address recipient, uint256 amountOut, uint256 amountInMaximum) params) payable returns (uint256 amountIn)",
+  "function uniswapV3SwapCallback(int256 amount0Delta, int256 amount1Delta, bytes _data)",
+  "function multicall(bytes[] data) payable returns (bytes[] results)",
+  "function unwrapWETH9(uint256 amountMinimum, address recipient) payable",
+  "function unwrapWETH9WithFee(uint256 amountMinimum, address recipient, uint256 feeBips, address feeRecipient) payable",
+  "function sweepToken(address token, uint256 amountMinimum, address recipient) payable",
+  "function sweepTokenWithFee(address token, uint256 amountMinimum, address recipient, uint256 feeBips, address feeRecipient) payable",
+  "function refundETH() payable",
+  "function selfPermit(address token, uint256 value, uint256 deadline, uint8 v, bytes32 r, bytes32 s) payable",
+  "function selfPermitIfNecessary(address token, uint256 value, uint256 deadline, uint8 v, bytes32 r, bytes32 s) payable",
+  "function selfPermitAllowed(address token, uint256 nonce, uint256 expiry, uint8 v, bytes32 r, bytes32 s) payable",
+  "function selfPermitAllowedIfNecessary(address token, uint256 nonce, uint256 expiry, uint8 v, bytes32 r, bytes32 s) payable",
+  "function factoryV2() view returns (address)",
+  "function positionManager() view returns (address)",
+  "function swapExactTokensForTokens(uint256 amountIn, uint256 amountOutMin, address[] path, address to) payable returns (uint256 amountOut)",
+  "function swapTokensForExactTokens(uint256 amountOut, uint256 amountInMax, address[] path, address to) payable returns (uint256 amountIn)",
+  "function multicall(uint256 deadline, bytes[] data) payable returns (bytes[])",
+  "function multicall(bytes32 previousBlockhash, bytes[] data) payable returns (bytes[])",
+  "function unwrapWETH9(uint256 amountMinimum) payable",
+  "function unwrapWETH9WithFee(uint256 amountMinimum, uint256 feeBips, address feeRecipient) payable",
+  "function sweepToken(address token, uint256 amountMinimum) payable",
+  "function sweepTokenWithFee(address token, uint256 amountMinimum, uint256 feeBips, address feeRecipient) payable",
+  "function wrapETH(uint256 value) payable",
+  "function pull(address token, uint256 value) payable",
+  "function getApprovalType(address token, uint256 amount) returns (uint8)",
+  "function approveMax(address token) payable",
+  "function approveMaxMinusOne(address token) payable",
+  "function approveZeroThenMax(address token) payable",
+  "function approveZeroThenMaxMinusOne(address token) payable",
+  "function callPositionManager(bytes data) payable returns (bytes result)",
+  "function mint((address token0, address token1, uint24 fee, int24 tickLower, int24 tickUpper, uint256 amount0Min, uint256 amount1Min, address recipient) params) payable returns (bytes result)",
+  "function increaseLiquidity((address token0, address token1, uint256 tokenId, uint256 amount0Min, uint256 amount1Min) params) payable returns (bytes result)",
+  "function checkOracleSlippage(bytes[] paths, uint128[] amounts, uint24 maximumTickDivergence, uint32 secondsAgo) view",
+  "function checkOracleSlippage(bytes path, uint24 maximumTickDivergence, uint32 secondsAgo) view",
+]);
+
 const receive = { type: "receive", stateMutability: "payable" } as const;
+
+export const legacyUniswapV3RouterAbi = JSON.stringify([...legacyUniswapV3Router, receive], null, 2);
 
 export const defaultAbis = [
   { name: "ERC20", abi: JSON.stringify(erc20, null, 2) },
