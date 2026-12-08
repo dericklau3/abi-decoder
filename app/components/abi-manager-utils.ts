@@ -1,3 +1,5 @@
+import { defaultAbis } from "./default-abis";
+
 export type SavedAbi = { name: string; abi: string };
 
 export const normalizeSavedAbiList = (value: unknown): Array<SavedAbi> => {
@@ -54,4 +56,27 @@ export const upsertSavedAbiByName = (
     index: existingIndex,
     replaced: true,
   };
+};
+
+const ABI_LIST_KEY = "abiList";
+const DEFAULT_ABIS_SEEDED_KEY = "chainbox:default-abis:v1";
+
+// Seed once per browser, including existing users. Never replace a saved ABI
+// with the same name, and respect later edits/deletions.
+export const loadSavedAbis = (
+  storage: Pick<Storage, "getItem" | "setItem">,
+): SavedAbi[] => {
+  let saved: SavedAbi[] = [];
+  try {
+    saved = normalizeSavedAbiList(JSON.parse(storage.getItem(ABI_LIST_KEY) || "[]"));
+  } catch {
+    // Recover from malformed legacy JSON.
+  }
+  if (storage.getItem(DEFAULT_ABIS_SEEDED_KEY) === "1") return saved;
+
+  const missing = defaultAbis.filter((item) => !hasDuplicateAbiName(saved, item.name));
+  const seeded = [...missing, ...saved];
+  storage.setItem(ABI_LIST_KEY, JSON.stringify(seeded));
+  storage.setItem(DEFAULT_ABIS_SEEDED_KEY, "1");
+  return seeded;
 };

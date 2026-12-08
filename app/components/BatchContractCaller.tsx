@@ -1,5 +1,7 @@
 "use client";
 
+import { loadSavedAbis } from "./abi-manager-utils";
+
 import { useEffect, useMemo, useState } from "react";
 import { Contract, getAddress, Interface, Wallet } from "ethers";
 import { useWallet } from "./wallet/WalletProvider";
@@ -27,16 +29,7 @@ type CallResult = {
   error?: string;
 };
 
-const ABI_LIST_KEY = "abiList";
 const CURRENT_ABI_KEY = "currentAbi";
-
-const safeJsonParse = <T,>(value: string, fallback: T): T => {
-  try {
-    return JSON.parse(value) as T;
-  } catch {
-    return fallback;
-  }
-};
 
 const parseAbiJson = (value: string) => {
   const trimmed = value.trim();
@@ -79,10 +72,7 @@ const BatchContractCaller = () => {
   const [isCalling, setIsCalling] = useState(false);
 
   useEffect(() => {
-    const savedAbiList = safeJsonParse<Array<SavedAbi>>(
-      localStorage.getItem(ABI_LIST_KEY) || "[]",
-      [],
-    );
+    const savedAbiList = loadSavedAbis(localStorage);
     const currentAbi = localStorage.getItem(CURRENT_ABI_KEY) || "";
     setSavedAbis(savedAbiList);
     setAbiInput(currentAbi);

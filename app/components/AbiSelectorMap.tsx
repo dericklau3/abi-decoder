@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ErrorFragment, EventFragment, FunctionFragment, Interface } from "ethers";
-import { normalizeSavedAbiList, type SavedAbi } from "./abi-manager-utils";
+import { loadSavedAbis, type SavedAbi } from "./abi-manager-utils";
 
 type SelectorEntry = {
   name: string;
@@ -22,16 +22,7 @@ type ErrorEntry = {
   selector: string;
 };
 
-const ABI_LIST_KEY = "abiList";
 const CURRENT_ABI_KEY = "currentAbi";
-
-const safeJsonParse = <T,>(value: string, fallback: T): T => {
-  try {
-    return JSON.parse(value) as T;
-  } catch {
-    return fallback;
-  }
-};
 
 const resolveAbiArray = (raw: string) => {
   let parsed: unknown;
@@ -83,7 +74,7 @@ const AbiSelectorMap = () => {
 
   useEffect(() => {
     const refresh = () => {
-      const list = normalizeSavedAbiList(safeJsonParse<unknown>(localStorage.getItem(ABI_LIST_KEY) || "[]", []));
+      const list = loadSavedAbis(localStorage);
       const current = localStorage.getItem(CURRENT_ABI_KEY) || "";
       setSavedAbis(list);
       setAbi(current);

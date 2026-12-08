@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import { Interface } from "ethers";
 
 import {
   hasDuplicateAbiName,
+  loadSavedAbis,
   normalizeSavedAbiList,
   upsertSavedAbiByName,
 } from "./abi-manager-utils";
@@ -70,5 +72,53 @@ describe("abi-manager-utils", () => {
       index: 2,
       replaced: false,
     });
+  });
+});
+
+describe("default ABI migration", () => {
+  const makeStorage = (initial: Record<string, string> = {}) => {
+    const data = new Map(Object.entries(initial));
+    return {
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => { data.set(key, value); },
+    };
+  };
+  const names = ["ERC20", "ERC721", "UniswapV2Router", "UniswapV3Router"];
+
+  test("seeds four valid JSON ABIs and known selectors", () => {
+    const list = loadSavedAbis(makeStorage());
+    expect(list.map((item) => item.name)).toEqual(names);
+    const [erc20, erc721, v2, v3] = list.map((item) => new Interface(JSON.parse(item.abi)));
+    expect(erc20.getFunction("transfer")?.selector).toBe("0xa9059cbb");
+    expect(erc721.getFunction("safeTransferFrom(address,address,uint256)")?.selector).toBe("0x42842e0e");
+    expect(erc721.getFunction("safeTransferFrom(address,address,uint256,bytes)")?.selector).toBe("0xb88d4fde");
+    expect(erc721.getEvent("Transfer")?.inputs[2].indexed).toBe(true);
+    expect(v2.getFunction("swapExactTokensForTokens")?.selector).toBe("0x38ed1739");
+    expect(v2.getFunction("getAmountsOut")?.selector).toBe("0xd06ca61f");
+    expect(v3.getFunction("exactInputSingle")?.selector).toBe("0x414bf389");
+    expect(v3.getFunction("exactInput")?.selector).toBe("0xc04b8d59");
+    expect(v3.getFunction("multicall")?.selector).toBe("0xac9650d8");
+  });
+
+  test("preserves existing ABI names, content and current selection", () => {
+    const old = [{ name: "ERC20", abi: "[]" }, { name: "Vault", abi: "[{}]" }];
+    const storage = makeStorage({ abiList: JSON.stringify(old), currentAbi: "[{}]" });
+    const list = loadSavedAbis(storage);
+    expect(list.filter((item) => item.name === "ERC20")).toEqual([old[0]]);
+    expect(list.slice(-2)).toEqual(old);
+    expect(list.length).toBe(5);
+    expect(storage.getItem("currentAbi")).toBe("[{}]");
+    expect(loadSavedAbis(storage)).toEqual(list);
+  });
+
+  test("does not re-add deliberately deleted defaults after migration", () => {
+    const storage = makeStorage();
+    const list = loadSavedAbis(storage).filter((item) => item.name !== "ERC721");
+    storage.setItem("abiList", JSON.stringify(list));
+    expect(loadSavedAbis(storage)).toEqual(list);
+  });
+
+  test("recovers from malformed storage", () => {
+    expect(loadSavedAbis(makeStorage({ abiList: "invalid" })).map((item) => item.name)).toEqual(names);
   });
 });

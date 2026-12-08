@@ -4,21 +4,13 @@ import { useEffect, useState } from "react";
 
 import {
   hasDuplicateAbiName,
-  normalizeSavedAbiList,
+  loadSavedAbis,
   upsertSavedAbiByName,
   type SavedAbi,
 } from "./abi-manager-utils";
 
 const ABI_LIST_KEY = "abiList";
 const CURRENT_ABI_KEY = "currentAbi";
-
-const safeJsonParse = <T,>(value: string, fallback: T): T => {
-  try {
-    return JSON.parse(value) as T;
-  } catch {
-    return fallback;
-  }
-};
 
 const normalizeAbiInput = (value: string) => {
   const trimmed = value.trim();
@@ -71,10 +63,7 @@ const AbiManager = () => {
   const [errorMessage, setErrorMessage] = useState("");
 
   useEffect(() => {
-    const savedAbiList = normalizeSavedAbiList(safeJsonParse<unknown>(
-      localStorage.getItem(ABI_LIST_KEY) || "[]",
-      [],
-    ));
+    const savedAbiList = loadSavedAbis(localStorage);
     const currentAbi = localStorage.getItem(CURRENT_ABI_KEY) || "";
     setSavedAbis(savedAbiList);
     setAbiInput(currentAbi);

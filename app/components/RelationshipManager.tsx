@@ -1,5 +1,7 @@
 "use client";
 
+import { loadSavedAbis } from "./abi-manager-utils";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Contract, formatEther, getAddress, Interface, parseUnits, Wallet } from "ethers";
 
@@ -76,7 +78,6 @@ type RelationshipApprovalConfig = {
   metadataError?: string;
 };
 
-const ABI_LIST_KEY = "abiList";
 const ERC20_APPROVAL_ABI = [
   "function allowance(address owner,address spender) view returns (uint256)",
   "function approve(address spender,uint256 amount) returns (bool)",
@@ -104,14 +105,6 @@ const primaryButtonClass =
 
 const dangerButtonClass =
   "rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-700 transition hover:border-rose-300 disabled:cursor-not-allowed disabled:opacity-50";
-
-const safeJsonParse = <T,>(value: string, fallback: T): T => {
-  try {
-    return JSON.parse(value) as T;
-  } catch {
-    return fallback;
-  }
-};
 
 const downloadTextFile = (fileName: string, content: string, type: string) => {
   const blob = new Blob([content], { type });
@@ -500,10 +493,7 @@ const RelationshipManager = () => {
   );
 
   useEffect(() => {
-    setSavedAbis(safeJsonParse<SavedAbi[]>(
-      localStorage.getItem(ABI_LIST_KEY) || "[]",
-      [],
-    ));
+    setSavedAbis(loadSavedAbis(localStorage));
   }, []);
 
   useEffect(() => {

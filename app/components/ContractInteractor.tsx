@@ -41,7 +41,7 @@ import {
 } from "./contract-interaction-utils";
 
 import AbiFileImport from "./AbiFileImport";
-import { normalizeSavedAbiList, upsertSavedAbiByName, type SavedAbi } from "./abi-manager-utils";
+import { loadSavedAbis, upsertSavedAbiByName, type SavedAbi } from "./abi-manager-utils";
 
 type FunctionInfo = {
   signature: string;
@@ -73,14 +73,6 @@ const createDefaultApprovalInput = (spender: string): Erc20ApprovalInputState =>
 
 const shortAddress = (address: string) =>
   address ? `${address.slice(0, 6)}...${address.slice(-4)}` : "";
-
-const safeJsonParse = <T,>(value: string, fallback: T): T => {
-  try {
-    return JSON.parse(value) as T;
-  } catch {
-    return fallback;
-  }
-};
 
 const parseAbiJson = (value: string) => {
   const trimmed = value.trim();
@@ -182,9 +174,7 @@ const ContractInteractor = () => {
   }, [sharedProvider, sharedAccount, sharedNetworkName, sharedChainId]);
 
   useEffect(() => {
-    const savedAbiList = normalizeSavedAbiList(safeJsonParse<unknown>(
-      localStorage.getItem(ABI_LIST_KEY) || "[]", [],
-    ));
+    const savedAbiList = loadSavedAbis(localStorage);
     const currentAbi = localStorage.getItem(CURRENT_ABI_KEY) || "";
     setSavedAbis(savedAbiList);
     setAbiInput(currentAbi);
@@ -374,7 +364,7 @@ const ContractInteractor = () => {
   };
 
   const handleImportAbi = (item: SavedAbi) => {
-    const latest = normalizeSavedAbiList(safeJsonParse<unknown>(localStorage.getItem(ABI_LIST_KEY) || "[]", []));
+    const latest = loadSavedAbis(localStorage);
     const { abiList, index } = upsertSavedAbiByName(latest, item);
     localStorage.setItem(ABI_LIST_KEY, JSON.stringify(abiList));
     localStorage.setItem(CURRENT_ABI_KEY, item.abi);

@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Interface, type ParamType } from 'ethers';
 import { decodeDeployData } from 'viem';
 import { decodeTransactionInput } from './transaction-decoder-utils';
-import { normalizeSavedAbiList, type SavedAbi } from './abi-manager-utils';
+import { loadSavedAbis, type SavedAbi } from './abi-manager-utils';
 import { roughDecodeCalldata, type RoughDecodedCallData } from './transaction-rough-decoder-utils';
 
 type RoughCandidateKind = 'address' | 'uint256' | 'raw';
@@ -23,16 +23,7 @@ type DecodedConstructorResult = {
   args: Array<DecodedParam>;
 };
 
-const ABI_LIST_KEY = 'abiList';
 const CURRENT_ABI_KEY = 'currentAbi';
-
-const safeJsonParse = function <T>(value: string, fallback: T): T {
-  try {
-    return JSON.parse(value) as T;
-  } catch {
-    return fallback;
-  }
-};
 
 const normalizeHex = (value: string) => {
   const trimmed = value.replace(/\s+/g, '');
@@ -102,9 +93,7 @@ const TransactionDecoder = () => {
   // 添加 useEffect 来处理客户端数据加载
   useEffect(() => {
     // 在客户端加载保存的数据
-    const savedAbiList = normalizeSavedAbiList(
-      safeJsonParse<unknown>(localStorage.getItem(ABI_LIST_KEY) || '[]', []),
-    );
+    const savedAbiList = loadSavedAbis(localStorage);
     const currentAbi = localStorage.getItem(CURRENT_ABI_KEY) || '';
 
     setSavedAbis(savedAbiList);
