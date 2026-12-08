@@ -53,6 +53,16 @@ const ASSET_OPTIONS: Array<{ label: string; value: BatchTransferAssetType }> = [
   { label: "ERC721", value: "erc721" },
 ];
 
+const shortAddress = (address: string) =>
+  address ? `${address.slice(0, 6)}...${address.slice(-6)}` : "";
+
+const CopyIcon = () => (
+  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="9" y="9" width="12" height="12" rx="2" />
+    <path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" />
+  </svg>
+);
+
 const formatBigintValue = (value: bigint, decimals: number) => {
   try {
     return formatUnits(value, decimals);
@@ -289,10 +299,11 @@ const BatchTransfer = () => {
     }
   };
 
-  const handleCopyContract = async () => {
+  const handleCopyAddress = async (address: string, label: string) => {
+    if (!address) return;
     try {
-      await navigator.clipboard.writeText(batchTransferAddress);
-      setCopyMessage("合约地址已复制");
+      await navigator.clipboard.writeText(address);
+      setCopyMessage(`${label}已复制`);
     } catch {
       setCopyMessage("复制失败，请检查浏览器权限");
     }
@@ -416,27 +427,46 @@ const BatchTransfer = () => {
             <label className="mb-2 block text-sm font-medium text-slate-700">
               BatchTransfer
             </label>
-            <button
-              type="button"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-left text-sm font-semibold break-all whitespace-normal text-slate-700 transition hover:border-slate-300"
-              onClick={handleCopyContract}
-              disabled={!isExpectedChain}
-              title="复制合约地址"
-            >
-              {batchTransferAddress || "请切换到支持的网络"}
-            </button>
+            <div className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+              <span className="min-w-0 flex-1 truncate font-semibold" title={batchTransferAddress}>
+                {shortAddress(batchTransferAddress) || "请切换到支持的网络"}
+              </span>
+              <button
+                type="button"
+                className="shrink-0 rounded p-1 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-40"
+                onClick={() => handleCopyAddress(batchTransferAddress, "合约地址")}
+                disabled={!batchTransferAddress}
+                title="复制合约地址"
+                aria-label="复制合约地址"
+              >
+                <CopyIcon />
+              </button>
+            </div>
           </div>
           <div className="min-w-0">
             <label className="mb-2 block text-sm font-medium text-slate-700">
               当前钱包
             </label>
-            <button
-              type="button"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-left text-sm break-all whitespace-normal text-slate-600 transition hover:border-slate-300"
-              onClick={openWalletModal}
-            >
-              {account || "连接钱包"}
-            </button>
+            <div className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
+              <button
+                type="button"
+                className="min-w-0 flex-1 truncate text-left"
+                onClick={openWalletModal}
+                title={account || "连接钱包"}
+              >
+                {shortAddress(account) || "连接钱包"}
+              </button>
+              <button
+                type="button"
+                className="shrink-0 rounded p-1 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-40"
+                onClick={() => handleCopyAddress(account, "钱包地址")}
+                disabled={!account}
+                title="复制钱包地址"
+                aria-label="复制钱包地址"
+              >
+                <CopyIcon />
+              </button>
+            </div>
           </div>
           <div>
             <label className="mb-2 block text-sm font-medium text-slate-700">
@@ -447,6 +477,11 @@ const BatchTransfer = () => {
             </div>
           </div>
         </div>
+        {copyMessage && (
+          <div role="status" className="mt-4 text-sm text-slate-600">
+            {copyMessage}
+          </div>
+        )}
       </section>
 
       <section className="fade-up-delay rounded-3xl border border-slate-200 bg-white p-6 shadow-[0_20px_60px_-45px_rgba(15,23,42,0.4)]">
@@ -674,11 +709,6 @@ const BatchTransfer = () => {
           <div className="mt-4 rounded-2xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
             交易已发送：
             <span className="ml-1 break-all font-mono">{txHash}</span>
-          </div>
-        )}
-        {copyMessage && (
-          <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
-            {copyMessage}
           </div>
         )}
       </section>
