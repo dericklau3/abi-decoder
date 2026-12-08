@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Interface, type ParamType } from 'ethers';
 import { decodeDeployData } from 'viem';
 import { decodeTransactionInput } from './transaction-decoder-utils';
+import TransactionReceiptEvents from './TransactionReceiptEvents';
 import { loadSavedAbis, type SavedAbi } from './abi-manager-utils';
 import { roughDecodeCalldata, type RoughDecodedCallData } from './transaction-rough-decoder-utils';
 
@@ -81,6 +82,7 @@ const TransactionDecoder = () => {
   const [constructorData, setConstructorData] = useState('');
   const [bytecode, setBytecode] = useState('');
   const [decodedConstructor, setDecodedConstructor] = useState<DecodedConstructorResult | null>(null);
+  const [eventMode, setEventMode] = useState<'manual' | 'hash'>('manual');
   const [eventTopics, setEventTopics] = useState('');
   const [eventData, setEventData] = useState('');
   const [decodedEvent, setDecodedEvent] = useState<DecodedNamedResult | null>(null);
@@ -444,6 +446,19 @@ const TransactionDecoder = () => {
 
             {activePanel === 'event' && (
               <div className="mt-6 space-y-4">
+                <div className="flex flex-wrap gap-2">
+                  {([['manual', 'Topics / Data'], ['hash', 'TxHash 自动解析']] as const).map(([mode, label]) => (
+                    <button key={mode} type="button" aria-pressed={eventMode === mode}
+                      onClick={() => { setEventMode(mode); setError(''); setDecodedEvent(null); }}
+                      className={`rounded-lg border px-3 py-2 text-xs font-semibold ${eventMode === mode ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-slate-200 text-slate-600'}`}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                {eventMode === 'hash' ? (
+                  <TransactionReceiptEvents savedAbis={savedAbis} selectedAbi={selectedAbiIndex === null ? undefined : savedAbis[selectedAbiIndex]} />
+                ) : (
+                <>
                 <div>
                   <label className="mb-2 block text-sm font-medium text-slate-700">Topics</label>
                   <textarea
@@ -468,6 +483,8 @@ const TransactionDecoder = () => {
                 >
                   解析事件
                 </button>
+                </>
+                )}
               </div>
             )}
 
@@ -562,7 +579,7 @@ const TransactionDecoder = () => {
             </section>
           )}
 
-          {activePanel === 'event' && decodedEvent && (
+          {activePanel === 'event' && eventMode === 'manual' && decodedEvent && (
             <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
               <h3 className="text-base font-semibold text-slate-900">事件解析结果</h3>
               <div className="mt-4 space-y-2 text-sm text-slate-700">
