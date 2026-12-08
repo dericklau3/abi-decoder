@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { flushSync } from "react-dom";
+import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
 import TransactionDecoder from "./TransactionDecoder";
@@ -506,8 +507,18 @@ afterEach(() => {
 
 describe("TransactionDecoder", () => {
   test("makes the default ABIs available in the saved ABI dropdown", async () => {
-    const { container } = renderDecoder();
-    await flushEffects();
+    // React must flush the render scheduled by the initial useEffect.
+    // Awaiting microtasks alone does not guarantee that render has committed.
+    let container!: FakeElement;
+    const previousActEnvironment = globalThis.IS_REACT_ACT_ENVIRONMENT;
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+    try {
+      await act(async () => {
+        ({ container } = renderDecoder());
+      });
+    } finally {
+      globalThis.IS_REACT_ACT_ENVIRONMENT = previousActEnvironment;
+    }
     const options = container.querySelectorAll("option").map((option) => option.textContent);
     for (const name of ["ERC20", "ERC721", "UniswapV2Router", "UniswapV3Router"]) {
       expect(options).toContain(name);
