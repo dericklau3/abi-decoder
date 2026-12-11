@@ -117,4 +117,47 @@ describe("transaction-rough-decoder-utils", () => {
   test("rejects invalid hex input", () => {
     expect(() => roughDecodeCalldata("0xnot-hex")).toThrow("请输入有效的 hex data");
   });
+
+  test("rejects repeated struct offsets before expanding quadratic output", () => {
+    const words = Array(512).fill(word("20"));
+    words[1] = "f".repeat(64);
+    expect(() => roughDecodeCalldata(`0x12345678${words.join("")}`)).toThrow("展开量过大");
+  });
+
+  test("rejects distinct overlapping struct offsets within the input size limit", () => {
+    const words = Array(512).fill("f".repeat(64));
+    for (let index = 0; index < 100; index += 1) {
+      words[index] = word(((100 + index) * 32).toString(16));
+    }
+    expect(() => roughDecodeCalldata(`0x12345678${words.join("")}`)).toThrow("展开量过大");
+  });
+
+  test("rejects too many small bytes candidates even when their payloads are short", () => {
+    const data = `0x12345678${word((200 * 32).toString(16)).repeat(200)}${word("05")}${bytesWord("68656c6c6f")}`;
+    expect(() => roughDecodeCalldata(data)).toThrow("动态段过多");
+  });
+
+  test("rejects oversized static calldata with or without a prefix", () => {
+    const data = `12345678${word("01").repeat(2049)}`;
+    expect(() => roughDecodeCalldata(data)).toThrow("输入过大");
+    expect(() => roughDecodeCalldata(`0x${data}`)).toThrow("输入过大");
+  });
+
+  test("rejects excessive whitespace before normalizing the input", () => {
+    expect(() => roughDecodeCalldata(`${" ".repeat(600_000)}12345678`)).toThrow("输入过大");
+  });
+
+  test("applies the shared output budget to arrays and bytes too", () => {
+    const arrays = `${word((20 * 32).toString(16)).repeat(20)}${word("100")}${"f".repeat(64).repeat(256)}`;
+    const bytes = `${word((20 * 32).toString(16)).repeat(20)}${word("2000")}${"f".repeat(64).repeat(256)}`;
+    expect(() => { roughDecodeCalldata(`0x12345678${arrays}`); }).toThrow("展开量过大");
+    expect(() => { roughDecodeCalldata(`0x12345678${bytes}`); }).toThrow("展开量过大");
+  });
+
+  test("accepts static input at the word limit and preserves small aliased structs", () => {
+    expect(roughDecodeCalldata(`0x12345678${word("01").repeat(2048)}`).words).toHaveLength(2048);
+    const decoded = roughDecodeCalldata(`  0X12345678\n${word("40")} ${word("40")}\n${"f".repeat(64)}  `);
+    expect(decoded.dynamicSegments.map((segment) => segment.fromWordIndex)).toEqual([0, 1]);
+    expect(decoded.dynamicSegments.map((segment) => segment.words?.length)).toEqual([1, 1]);
+  });
 });

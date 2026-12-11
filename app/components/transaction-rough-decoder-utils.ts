@@ -34,9 +34,20 @@ export type RoughDecodedCallData = {
 };
 
 const WORD_HEX_LENGTH = 64;
+const MAX_INPUT_CHARACTERS = 512 * 1024;
+const MAX_INPUT_WORDS = 2048;
+const MAX_DYNAMIC_SEGMENTS = 128;
+const MAX_EXPANDED_WORDS = 4096;
 
 const normalizeHexData = (value: string) => {
+  // Bound normalization work too, including whitespace-heavy input.
+  if (value.length > MAX_INPUT_CHARACTERS) {
+    throw new Error("输入过大，请缩小待粗解码的数据");
+  }
   const stripped = value.trim().replace(/\s+/g, "").replace(/^0x/i, "");
+  if (stripped.length > 8 + MAX_INPUT_WORDS * WORD_HEX_LENGTH) {
+    throw new Error(`输入过大，粗解码最多支持 ${MAX_INPUT_WORDS} 个 word`);
+  }
   if (!stripped || stripped.length < 8 || stripped.length % 2 !== 0 || /[^0-9a-f]/i.test(stripped)) {
     throw new Error("请输入有效的 hex data");
   }
@@ -101,6 +112,7 @@ const tryDecodeUtf8 = (hex: string) => {
 const getBytesSegment = (
   sourceWord: RoughDecodedWord,
   words: Array<RoughDecodedWord>,
+  reserveWords: (count: number) => void,
 ): RoughDynamicSegment | undefined => {
   const offset = sourceWord.dynamicOffset;
   if (!offset) {
@@ -116,8 +128,10 @@ const getBytesSegment = (
     return undefined;
   }
 
+  const wordCount = Math.ceil(Number(byteLength) / 32);
+  reserveWords(wordCount);
   const dataHex = words
-    .slice(offset.targetWordIndex + 1)
+    .slice(offset.targetWordIndex + 1, offset.targetWordIndex + 1 + wordCount)
     .map((word) => word.raw.slice(2))
     .join("")
     .slice(0, Number(byteLength) * 2);
@@ -144,18 +158,20 @@ const getBytesSegment = (
 const detectDynamicSegment = (
   sourceWord: RoughDecodedWord,
   words: Array<RoughDecodedWord>,
+  reserveWords: (count: number) => void,
 ): RoughDynamicSegment | undefined => {
   const offset = sourceWord.dynamicOffset;
   if (!offset) {
     return undefined;
   }
 
-  const bytesSegment = getBytesSegment(sourceWord, words);
   const length = getArrayLength(words, offset.targetWordIndex);
-  if (bytesSegment && (length === undefined || bytesSegment.length !== length)) {
-    return bytesSegment;
-  }
   if (length === undefined) {
+    const bytesSegment = getBytesSegment(sourceWord, words, reserveWords);
+    if (bytesSegment) {
+      return bytesSegment;
+    }
+    reserveWords(words.length - offset.targetWordIndex);
     return {
       fromWordIndex: sourceWord.index,
       byteOffset: offset.byteOffset,
@@ -165,6 +181,7 @@ const detectDynamicSegment = (
     };
   }
 
+  reserveWords(length);
   const values = words.slice(offset.targetWordIndex + 1, offset.targetWordIndex + 1 + length);
   const addressValues = values.map((item) => item.address);
   if (addressValues.every(Boolean)) {
@@ -206,9 +223,23 @@ export const roughDecodeCalldata = (value: string): RoughDecodedCallData => {
     }
   }
 
-  const dynamicSegments = words
-    .map((item) => detectDynamicSegment(item, words))
-    .filter((item): item is RoughDynamicSegment => Boolean(item));
+  let expandedWords = 0;
+  const reserveWords = (count: number) => {
+    expandedWords += count;
+    if (expandedWords > MAX_EXPANDED_WORDS) {
+      throw new Error("动态段展开量过大，请缩小待粗解码的数据");
+    }
+  };
+  const dynamicSegments: RoughDynamicSegment[] = [];
+  for (const item of words) {
+    if (!item.dynamicOffset) continue;
+    if (dynamicSegments.length >= MAX_DYNAMIC_SEGMENTS) {
+      throw new Error("动态段过多，请缩小待粗解码的数据");
+    }
+    // Reserve the aggregate output budget before allocating each candidate.
+    const segment = detectDynamicSegment(item, words, reserveWords);
+    if (segment) dynamicSegments.push(segment);
+  }
   const consumedWordIndexes = new Set<number>();
   for (const segment of dynamicSegments) {
     consumedWordIndexes.add(segment.fromWordIndex);

@@ -542,6 +542,29 @@ describe("TransactionDecoder", () => {
     expect(normalizedText(container)).toContain("0xaabbccdd");
     expect(normalizedText(container)).not.toContain("0x12345678");
   });
+
+  test("reports unsafe expansion in button and automatic decoding and recovers", async () => {
+    const { container } = renderDecoder();
+    click(getButton(container, "无 ABI 粗解码"));
+    const words = Array(512).fill(word("20"));
+    words[1] = "f".repeat(64);
+    const unsafe = `0x12345678${words.join("")}`;
+    changeTextArea(container.querySelector("textarea")!, unsafe);
+    click(getButton(container, "粗解码"));
+    await flushEffects();
+    expect(normalizedText(container)).toContain("展开量过大");
+    expect(normalizedText(container)).not.toContain("无 ABI 粗解码结果");
+
+    changeTextArea(container.querySelector("textarea")!, `0xaabbccdd${word("01")}`);
+    await flushEffects();
+    expect(normalizedText(container)).toContain("无 ABI 粗解码结果");
+    expect(normalizedText(container)).not.toContain("展开量过大");
+
+    changeTextArea(container.querySelector("textarea")!, unsafe);
+    await flushEffects();
+    expect(normalizedText(container)).toContain("展开量过大");
+    expect(normalizedText(container)).not.toContain("无 ABI 粗解码结果");
+  });
   test("can leave rough decoding and return to every other mode after decoding", async () => {
     const { container } = renderDecoder();
     click(getButton(container, "无 ABI 粗解码"));
