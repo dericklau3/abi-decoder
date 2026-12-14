@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Interface, type ParamType } from 'ethers';
 import { decodeDeployData } from 'viem';
-import { decodeTransactionInput } from './transaction-decoder-utils';
+import { decodeTransactionInput, formatTransactionParams } from './transaction-decoder-utils';
 import TransactionReceiptEvents from './TransactionReceiptEvents';
 import { loadSavedAbis, type SavedAbi } from './abi-manager-utils';
 import { roughDecodeCalldata, type RoughDecodedCallData } from './transaction-rough-decoder-utils';
@@ -18,6 +18,11 @@ type DecodedNamedResult = {
   name: string;
   signature: string;
   args: Array<DecodedParam>;
+};
+type DecodedTransactionResult = {
+  name: string;
+  signature: string;
+  args: string;
 };
 type DecodedConstructorResult = {
   signature: string;
@@ -77,7 +82,7 @@ const TransactionDecoder = () => {
   const [abi, setAbi] = useState('');
   const [selectedAbiIndex, setSelectedAbiIndex] = useState<number | null>(null);
   const [txData, setTxData] = useState('');
-  const [decodedData, setDecodedData] = useState<DecodedNamedResult | null>(null);
+  const [decodedData, setDecodedData] = useState<DecodedTransactionResult | null>(null);
   const [error, setError] = useState('');
   const [constructorData, setConstructorData] = useState('');
   const [bytecode, setBytecode] = useState('');
@@ -144,7 +149,7 @@ const TransactionDecoder = () => {
       setDecodedData({
         name: decoded.fragment.name,
         signature: decoded.fragment.format('full'),
-        args: formatDecodedParams(decoded.fragment.inputs, decoded.args),
+        args: formatTransactionParams(decoded.fragment.inputs, decoded.args),
       });
     } catch (err) {
       setError('解析失败：' + (err as Error).message);
@@ -572,8 +577,8 @@ const TransactionDecoder = () => {
               </div>
               <div className="mt-4">
                 <p className="text-sm font-medium text-slate-700">参数</p>
-                <pre className="mt-2 max-h-64 overflow-auto rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700">
-                  {JSON.stringify(decodedData.args, null, 2)}
+                <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed text-slate-700">
+                  {decodedData.args}
                 </pre>
               </div>
             </section>
