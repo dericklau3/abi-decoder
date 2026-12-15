@@ -8,12 +8,12 @@ describe("Chainbox navigation", () => {
       ["/abi-manager", "abi"], ["/abi-selectors", "abi"],
       ["/proxy-lookup/", "inspect"], ["/storage-layout", "inspect"],
       ["/address", "convert"], ["/contract-address", "convert"],
-      ["/contract-interaction", "contract"], ["/relationship", "relationship"],
+      ["/mempool", "mempool"], ["/contract-interaction", "contract"], ["/relationship", "relationship"],
     ]) expect(getToolForPath(path)?.id).toBe(id);
   });
-  test("未知网址不会误选工具，导航恰好十个入口", () => {
+  test("未知网址不会误选工具，导航恰好十一个入口", () => {
     expect(getToolForPath("/unknown")).toBeUndefined();
-    expect(tools).toHaveLength(10);
-    expect(new Set(tools.map(({ href }) => href)).size).toBe(10);
+    expect(tools).toHaveLength(11);
+    expect(new Set(tools.map(({ href }) => href)).size).toBe(11);
   });
 });

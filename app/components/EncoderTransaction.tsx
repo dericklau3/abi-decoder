@@ -6,6 +6,7 @@ import { useWallet } from "./wallet/WalletProvider";
 import { extractContractErrorMessage } from "./contract-interaction-utils";
 import { buildRawTransaction, simulateRawTransaction, sendRawTransaction, readRawReceipt, type RawReceiptStatus } from "./encoder-transaction-utils";
 import ToolIcon from "./ToolIcon";
+import { rememberPendingHash } from "./mempool-utils";
 
 type SentTransaction = {
   hash: string;
@@ -128,6 +129,7 @@ export default function EncoderTransaction({ calldata }: { calldata: string }) {
     const receiptClient = publicClient?.chain?.id === tx.chainId ? publicClient : undefined;
     try {
       const hash = await sendRawTransaction(snapshot.provider, tx, () => latest.current === snapshot);
+      rememberPendingHash(tx.chainId, tx.from, hash);
       const record: SentTransaction = {
         hash, chainId: tx.chainId, network: networkName || "Chain #" + tx.chainId, explorer,
         readStatus: async () => {
