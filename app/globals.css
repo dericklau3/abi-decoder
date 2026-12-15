@@ -235,3 +235,29 @@ kbd { font-family: inherit; font-size: 10px; line-height: 1.6; background: #f1f5
 .abi-dropzone-copy { flex: 1; min-width: 160px; }
 .abi-dropzone-copy p { margin: 0 0 6px; font-size: 12px; font-weight: 500; color: #4e725b; }
 .abi-dropzone-copy small { display: block; font-size: 10px; line-height: 1.8; color: #83998a; }
+
+/* Raw calldata transaction panel */
+.encoder-output:has(.encoder-transaction) { position: static; }
+.encoder-transaction { border-top: 1px solid var(--line); margin-top: 22px; padding-top: 20px; }
+.encoder-transaction .section-title { margin-bottom: 10px; }
+.encoder-transaction .encoder-label { margin-top: 14px; }
+.encoder-tx-wallet { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; padding: 12px; background: #f5f8f5; border: 1px solid var(--line); border-radius: 6px; }
+.encoder-tx-wallet .encoder-label { margin: 0 0 5px; }
+.encoder-tx-wallet strong { font-size: 12px; color: #315440; overflow-wrap: anywhere; }
+.encoder-tx-wallet .text-button { flex-shrink: 0; }
+.encoder-tx-value { display: flex; align-items: center; gap: 8px; }
+.encoder-tx-value span { color: #57715e; font-size: 12px; flex-shrink: 0; }
+.encoder-tx-data { background: #f5f8f5; border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; font: 11px/1.6 ui-monospace, monospace; color: #315440; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 120px; overflow: auto; }
+.encoder-tx-gas { margin-top: 10px; }
+.encoder-tx-actions { display: flex; gap: 9px; flex-wrap: wrap; margin-top: 14px; }
+.encoder-tx-actions > button { flex: 1; }
+.encoder-tx-secondary { display: inline-flex; justify-content: center; align-items: center; min-height: 39px; border: 1px solid #b6d6c5; border-radius: 6px; padding: 10px 14px; background: #fff; color: #267c51; font-size: 12px; font-weight: 500; }
+.encoder-tx-secondary:hover:not(:disabled) { background: #edf9f1; }
+.encoder-tx-secondary:disabled { opacity: .4; }
+.encoder-tx-status { margin: 14px 0 0; overflow-wrap: anywhere; }
+.encoder-tx-status strong { display: flex; align-items: center; gap: 4px; }
+.encoder-tx-status p { margin-top: 5px; }
+.encoder-tx-status details { margin-top: 5px; }
+.encoder-tx-receipt { margin-top: 14px; padding: 12px; border: 1px solid var(--line); border-radius: 6px; font-size: 12px; color: #315440; overflow-wrap: anywhere; }
+.encoder-tx-receipt code { display: block; margin-top: 7px; font-size: 11px; }
+.encoder-tx-receipt .encoder-tx-actions { justify-content: space-between; }

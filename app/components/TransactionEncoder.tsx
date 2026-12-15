@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { encodeManualTransactionData, parseManualFunctionSignature, type ManualEncodeParam } from "./transaction-encoder-utils";
 import { isIntegerParamType, type IntegerUnit } from "./contract-interaction-utils";
 import ToolIcon from "./ToolIcon";
+import EncoderTransaction from "./EncoderTransaction";
 
 type ParamRow = ManualEncodeParam & { id: number; customType?: boolean };
 const parameterTypeGroups = [
@@ -101,7 +102,7 @@ export default function TransactionEncoder() {
 
   return (
     <div className="tool-page">
-      <div className="tool-heading"><span>Chainbox</span><h1>编码</h1><p>填写函数签名与参数，生成 Calldata 或参数 Payload。</p></div>
+      <div className="tool-heading"><span>Chainbox</span><h1>编码</h1><p>填写函数签名与参数，生成 Calldata 或参数 Payload，并直接发起交易。</p></div>
       <div onKeyDown={(event) => { if ((event.metaKey || event.ctrlKey) && event.key === "Enter") { event.preventDefault(); generate(); } }}>
         <div className="encoder-mobile-tabs segmented-tabs" role="group" aria-label="编码视图">
           <button type="button" aria-pressed={mobileView === "edit"} onClick={() => setMobileView("edit")}>编辑</button>
@@ -162,6 +163,7 @@ export default function TransactionEncoder() {
             <div className="result-actions"><button type="button" className="primary-button" disabled={!encoded} onClick={copy}><ToolIcon name="copy" size={14} />复制 {outputTab === "data" ? "Calldata" : "Payload"}</button></div>
             <dl className="result-meta"><div><dt>函数</dt><dd>{activeSignature || "—"}</dd></div><div><dt>Selector</dt><dd>{encoded?.selector || "—"}</dd></div><div><dt>数据长度</dt><dd>{encoded ? `${(output.length - 2) / 2} bytes` : "—"}</dd></div><div><dt>参数数量</dt><dd>{params.filter((param) => param.type.trim()).length}</dd></div></dl>
             <div className="local-note"><ToolIcon name="check" size={13} />编码在本地完成，无需连接钱包</div>
+            <EncoderTransaction calldata={encoded?.selector ? encoded.data : ""} />
           </section>
         </div>
       </div>
