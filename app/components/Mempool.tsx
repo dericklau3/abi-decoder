@@ -166,9 +166,7 @@ function MempoolAccount({ account, chainId, provider, rpc, symbol, explorer }: {
           <label className="mp-field">Gas Limit<input className="encoder-field" inputMode="numeric" value={manualGas} onChange={(e) => setManualGas(e.target.value)} disabled={busy} /></label>
         </div>
         <p className="encoder-hint">默认使用链上 latest Nonce，费用建议来自当前节点而非原交易；若节点拒绝替换，请提高费用。没有原交易时会消耗该 Nonce 和手续费。</p>
-        <button type="button" className="primary-button mp-wide" disabled={busy || !snapshot || Boolean(error)} onClick={() => {
-          if (window.confirm("将向当前钱包自身发送 0 " + symbol + "，Nonce " + nonce + "。这会消耗手续费，且不保证取消成功。继续？")) void send("cancel");
-        }}>{busy ? "等待钱包确认…" : "发送取消交易 (0 " + symbol + ")"}</button>
+        <button type="button" className="primary-button mp-wide" disabled={busy || !snapshot || Boolean(error)} onClick={() => void send("cancel")}>{busy ? "等待钱包确认…" : "发送取消交易 (0 " + symbol + ")"}</button>
         {feedback && <div className={"encoder-feedback encoder-tx-status" + (feedback.hash ? "" : " error")} role="status">{feedback.text}{feedback.hash && <div className="mp-hash"><code>{feedback.hash}</code>{txLink(feedback.hash) && <a href={txLink(feedback.hash)} target="_blank" rel="noreferrer">查看 ↗</a>}</div>}</div>}
       </section>
       <section className="mp-card mp-help"><h2>使用说明</h2><p>加速：保留原 Nonce、目标、金额和 Data，仅提高费用。</p><p>取消：使用相同 Nonce 发送给自己的 0 金额交易，先被打包的交易生效。已经上链的交易无法取消。</p><p>待打包时间为本地首次发现时间，非网络广播时间。公共 RPC 无法保证看到全部交易。</p></section>
