@@ -1,4 +1,4 @@
-import { formatUnits, getAddress, parseUnits, toQuantity } from "ethers";
+import { getAddress, parseUnits, toQuantity } from "ethers";
 import type { RawRpc } from "./encoder-transaction-utils";
 
 export type PendingTransaction = {
@@ -201,7 +201,7 @@ export function buildReplacement(input: {
   return fields;
 }
 
-export async function submitReplacement(rpc: RawRpc, input: Parameters<typeof buildReplacement>[0], isCurrent: () => boolean, onRequest?: (fields: Record<string, unknown>) => void) {
+export async function submitReplacement(rpc: RawRpc, input: Parameters<typeof buildReplacement>[0], isCurrent: () => boolean) {
   const fields = buildReplacement(input);
   const account = String(fields.from);
   if (!isCurrent()) throw new Error("钱包或网络已变化");
@@ -221,7 +221,6 @@ export async function submitReplacement(rpc: RawRpc, input: Parameters<typeof bu
   if (!Array.isArray(accounts) || !sameAddress(accounts[0], account)) throw new Error("钱包账户已变化");
   await assertChain(rpc, input.chainId);
   if (!isCurrent()) throw new Error("钱包或网络已变化");
-  onRequest?.(structuredClone(fields));
   const hash = await rpc.send("eth_sendTransaction", [fields]);
   if (!isHash(hash)) throw new Error("钱包返回无效交易哈希，请检查钱包");
   rememberPendingHash(input.chainId, account, hash);
@@ -236,54 +235,4 @@ export function directWalletRpc(provider: unknown): RawRpc {
   }
   const raw = provider as { request: (args: { method: string; params: unknown[] }) => Promise<unknown> };
   return { send: (method, params) => raw.request({ method, params }) };
-}
-
-export type BroadcastComparison = {
-  status: "match" | "mismatch" | "incomplete";
-  fields: { name: string; requested: string; actual: string; state: "match" | "mismatch" | "unknown" }[];
-};
-
-export function compareBroadcast(request: Record<string, unknown>, actual: unknown, hash: string): BroadcastComparison | null {
-  if (actual === null) return null;
-  const tx = record(actual);
-  if (!tx || !isHash(tx.hash) || tx.hash.toLowerCase() !== hash.toLowerCase()) throw new Error("RPC 返回的交易 Hash 不匹配");
-  const keys = ["nonce", "gasPrice", "maxFeePerGas", "maxPriorityFeePerGas", "gas", "value", "from", "to", "data", "type", "chainId"];
-  const fields: BroadcastComparison["fields"] = [];
-  for (const key of keys) {
-    if (!(key in request)) continue;
-    const expected = request[key];
-    const received = key === "data" ? tx.input ?? tx.data : tx[key];
-    if (key === "chainId" && received == null) continue; // chain is checked against the RPC separately
-    let state: "match" | "mismatch" | "unknown" = "unknown";
-    let requested = String(expected), actualText = received == null ? "未返回" : String(received);
-    const numeric = !["from", "to", "data"].includes(key);
-    if (numeric) {
-      try {
-        const n = quantity(expected);
-        requested = n.toString();
-        if (["gasPrice", "maxFeePerGas", "maxPriorityFeePerGas"].includes(key)) requested = formatUnits(n, 9) + " Gwei";
-        if (received != null) {
-          const m = quantity(received);
-          actualText = ["gasPrice", "maxFeePerGas", "maxPriorityFeePerGas"].includes(key) ? formatUnits(m, 9) + " Gwei" : m.toString();
-          state = n === m ? "match" : "mismatch";
-        }
-      } catch { /* Malformed fields are unknown, never a match. */ }
-    } else if (typeof received === "string" && typeof expected === "string") {
-      state = received.toLowerCase() === expected.toLowerCase() ? "match" : "mismatch";
-    }
-    fields.push({ name: key, requested, actual: actualText, state });
-  }
-  // A wallet can convert the requested legacy transaction into type 2.
-  // Its effective gasPrice is not the same as a fixed legacy gas price.
-  if ("gasPrice" in request && (tx.maxFeePerGas != null || tx.type === "0x2")) {
-    fields.push({ name: "费用类型", requested: "Legacy / Gas Price", actual: "EIP-1559 / 动态费用", state: "mismatch" });
-  }
-  return { status: fields.some((f) => f.state === "mismatch") ? "mismatch" : fields.some((f) => f.state === "unknown") ? "incomplete" : "match", fields };
-}
-
-export async function readBroadcast(rpc: RawRpc, chainId: number, hash: string, request: Record<string, unknown>) {
-  await assertChain(rpc, chainId);
-  const tx = await rpc.send("eth_getTransactionByHash", [hash]);
-  await assertChain(rpc, chainId);
-  return compareBroadcast(request, tx, hash);
 }

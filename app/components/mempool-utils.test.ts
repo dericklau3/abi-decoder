@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { buildReplacement, bumpFee, parsePool, submitReplacement, directWalletRpc, compareBroadcast, type FeeInput } from "./mempool-utils";
+import { buildReplacement, bumpFee, parsePool, submitReplacement, directWalletRpc, type FeeInput } from "./mempool-utils";
 import type { RawRpc } from "./encoder-transaction-utils";
 const account = "0x0000000000000000000000000000000000000001";
 const to = "0x0000000000000000000000000000000000000002";
@@ -40,28 +40,17 @@ describe("mempool", () => {
   });
 });
 
-describe("wallet diagnostics", () => {
+describe("direct wallet provider", () => {
   test("raw provider receives the exact request without wrapper changes", async () => {
     const requests: { method: string; params: unknown[] }[] = [];
     const responses: Record<string, unknown> = { eth_chainId: "0x61", eth_getTransactionCount: "0x68a", eth_getCode: "0x", eth_accounts: [account], eth_sendTransaction: hash };
     const rpc = directWalletRpc({ async request(payload: { method: string; params: unknown[] }) { requests.push(payload); return responses[payload.method]; } });
-    const snapshots: Record<string, unknown>[] = [];
     const next = { ...input, nonce: 1674n, fee: { ...fee, gasPrice: "1" } };
-    expect(await submitReplacement(rpc, next, () => true, (fields) => snapshots.push(fields))).toBe(hash);
-    expect(requests.at(-1)).toEqual({ method: "eth_sendTransaction", params: [snapshots[0]] });
-    expect(snapshots[0].nonce).toBe("0x68a");
-    expect(snapshots[0].gasPrice).toBe("0x3b9aca00");
-    expect(snapshots[0]).not.toHaveProperty("type");
-  });
-  test("detects changed nonce and gas price after broadcast", () => {
-    const request = buildReplacement({ ...input, nonce: 1674n, fee: { ...fee, gasPrice: "1" } });
-    const actual = { ...request, hash, nonce: "0x68c", gasPrice: "0x7270e00" };
-    const comparison = compareBroadcast(request, actual, hash)!;
-    expect(comparison.status).toBe("mismatch");
-    expect(comparison.fields.find((f) => f.name === "nonce")?.actual).toBe("1676");
-    expect(comparison.fields.find((f) => f.name === "gasPrice")?.state).toBe("mismatch");
-    expect(compareBroadcast(request, { ...request, hash }, hash)?.status).toBe("match");
-    expect(compareBroadcast(request, null, hash)).toBeNull();
-    expect(compareBroadcast(request, { ...request, hash, nonce: undefined }, hash)?.status).toBe("incomplete");
+    expect(await submitReplacement(rpc, next, () => true)).toBe(hash);
+    expect(requests.at(-1)).toEqual({ method: "eth_sendTransaction", params: [buildReplacement(next)] });
+    const fields = requests.at(-1)?.params[0] as Record<string, unknown>;
+    expect(fields.nonce).toBe("0x68a");
+    expect(fields.gasPrice).toBe("0x3b9aca00");
+    expect(fields).not.toHaveProperty("type");
   });
 });

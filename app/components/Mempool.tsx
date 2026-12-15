@@ -5,7 +5,7 @@ import { formatUnits } from "ethers";
 import { useChains, useConnection, usePublicClient } from "wagmi";
 import { useWallet } from "./wallet/WalletProvider";
 import { extractContractErrorMessage } from "./contract-interaction-utils";
-import { bumpFee, loadMempool, parseNonce, submitReplacement, directWalletRpc, readBroadcast, type BroadcastComparison, type PendingTransaction, type FeeInput } from "./mempool-utils";
+import { bumpFee, loadMempool, parseNonce, submitReplacement, directWalletRpc, type PendingTransaction, type FeeInput } from "./mempool-utils";
 import type { RawRpc } from "./encoder-transaction-utils";
 import ToolIcon from "./ToolIcon";
 
@@ -48,13 +48,13 @@ export default function Mempool() {
   return <div className="tool-page">
     <div className="tool-heading"><span>Chainbox</span><h1>交易池 (Mempool)</h1><p>查看当前钱包的待打包交易，支持加速、取消和手动 Nonce 替换。</p></div>
     {account && chainId !== null && provider && rpc
-      ? <MempoolAccount key={contextKey} account={account} chainId={chainId} provider={provider} rpc={rpc} getDirectRpc={getDirectRpc} walletName={connector?.name ?? "当前钱包"} symbol={nativeCurrencySymbol} explorer={chain?.blockExplorers?.default.url} />
+      ? <MempoolAccount key={contextKey} account={account} chainId={chainId} provider={provider} rpc={rpc} getDirectRpc={getDirectRpc} symbol={nativeCurrencySymbol} explorer={chain?.blockExplorers?.default.url} />
       : <section className="mp-card"><h2>我的交易</h2><p className="encoder-hint">{isConnecting ? "正在连接钱包…" : "连接钱包后查看当前网络的交易池。"}</p><button type="button" className="primary-button mt-4" onClick={openWalletModal} disabled={isConnecting}>连接钱包</button></section>}
   </div>;
 }
 
-function MempoolAccount({ account, chainId, provider, rpc, getDirectRpc, walletName, symbol, explorer }: {
-  account: string; chainId: number; provider: RawRpc; rpc: RawRpc; getDirectRpc: () => Promise<RawRpc>; walletName: string; symbol: string; explorer?: string;
+function MempoolAccount({ account, chainId, provider, rpc, getDirectRpc, symbol, explorer }: {
+  account: string; chainId: number; provider: RawRpc; rpc: RawRpc; getDirectRpc: () => Promise<RawRpc>; symbol: string; explorer?: string;
 }) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [error, setError] = useState("");
@@ -68,10 +68,6 @@ function MempoolAccount({ account, chainId, provider, rpc, getDirectRpc, walletN
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ text: string; hash?: string } | null>(null);
   const [refreshIndex, setRefreshIndex] = useState(0);
-  const [diagnostic, setDiagnostic] = useState<{ request: Record<string, unknown>; hash?: string } | null>(null);
-  const [comparison, setComparison] = useState<BroadcastComparison | null>(null);
-  const [checkError, setCheckError] = useState("");
-  const [checkIndex, setCheckIndex] = useState(0);
   const lock = useRef(false);
   const mounted = useRef(false);
   const firstSeen = useRef(new Map<string, number>());
@@ -111,34 +107,6 @@ function MempoolAccount({ account, chainId, provider, rpc, getDirectRpc, walletN
     return () => { stopped = true; clearTimeout(timer); };
   }, [rpc, provider, chainId, account, refreshIndex]);
 
-  useEffect(() => {
-    if (!diagnostic?.hash) return;
-    const { hash, request } = diagnostic;
-    let stopped = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let attempts = 0;
-    async function check() {
-      attempts++;
-      try {
-        let result = await readBroadcast(rpc, chainId, hash!, request);
-        if (!result && provider !== rpc) {
-          try { result = await readBroadcast(provider, chainId, hash!, request); } catch { /* Public node may not see a private broadcast. */ }
-        }
-        if (stopped) return;
-        setComparison(result);
-        setCheckError("");
-        if (result && result.status !== "incomplete") return;
-      } catch (err) {
-        if (stopped) return;
-        setCheckError(extractContractErrorMessage(err));
-      }
-      if (!stopped && attempts < 30) timer = setTimeout(check, 4000);
-      else if (!stopped) setCheckError("暂未完成核对，可手动重试；这不代表交易失败。");
-    }
-    void check();
-    return () => { stopped = true; if (timer !== undefined) clearTimeout(timer); };
-  }, [diagnostic, rpc, provider, chainId, checkIndex]);
-
   const nonce = manualNonce || snapshot?.latest.toString() || "";
   const suggestedPrice = snapshot?.gasPrice != null ? gwei(bumpFee(snapshot.gasPrice, 20)) : "";
   const resolvedManualFee = { ...manualFee, gasPrice: manualFee.gasPrice || suggestedPrice, maxFee: manualFee.maxFee || suggestedPrice, priorityFee: manualFee.priorityFee || "" };
@@ -151,7 +119,6 @@ function MempoolAccount({ account, chainId, provider, rpc, getDirectRpc, walletN
   async function send(action: "cancel" | "speed", original?: PendingTransaction) {
     if (lock.current || !snapshot) return;
     lock.current = true; setBusy(true); setFeedback(null);
-    setDiagnostic(null); setComparison(null); setCheckError("");
     try {
       const targetNonce = original?.nonce ?? parseNonce(nonce);
       if (targetNonce < snapshot.latest) throw new Error("此 Nonce 已确认，请刷新");
@@ -160,12 +127,9 @@ function MempoolAccount({ account, chainId, provider, rpc, getDirectRpc, walletN
         account, chainId, nonce: targetNonce, action, original,
         gas: original ? (action === "speed" ? original.gas.toString() : "21000") : manualGas,
         fee: original ? fee : resolvedManualFee,
-      }, () => mounted.current, (request) => {
-        if (mounted.current) setDiagnostic({ request });
-      });
+      }, () => mounted.current);
       if (mounted.current) {
-        setDiagnostic((previous) => previous ? { ...previous, hash } : null);
-        setFeedback({ text: "替换交易已提交，正在核对实际广播参数；不代表原交易已取消。", hash });
+        setFeedback({ text: "替换交易已提交，等待链上确认；原交易仍可能先上链。", hash });
         setSelected(null);
         refresh();
       }
@@ -213,28 +177,6 @@ function MempoolAccount({ account, chainId, provider, rpc, getDirectRpc, walletN
         <button type="button" className="primary-button mp-wide" disabled={busy || !snapshot || Boolean(error)} onClick={() => void send("cancel")}>{busy ? "等待钱包确认…" : "发送取消交易 (0 " + symbol + ")"}</button>
         {feedback && <div className={"encoder-feedback encoder-tx-status" + (feedback.hash ? "" : " error")} role="status">{feedback.text}{feedback.hash && <div className="mp-hash"><code>{feedback.hash}</code>{txLink(feedback.hash) && <a href={txLink(feedback.hash)} target="_blank" rel="noreferrer">查看 ↗</a>}</div>}</div>}
       </section>
-      {diagnostic && <section className="mp-card">
-        <div className="section-title"><h2>钱包交易参数核对</h2>{diagnostic.hash && <button type="button" className="text-button" onClick={() => setCheckIndex((v) => v + 1)}>重新查询</button>}</div>
-        <p className="encoder-hint">调用方式：{walletName} 原始 Provider.request · eth_sendTransaction（未经过 ethers 或 viem 发送层）</p>
-        <div className="mp-nonce-banner">
-          <span>请求 Nonce：<strong>{BigInt(String(diagnostic.request.nonce)).toString()}</strong></span>
-          <span>{diagnostic.request.gasPrice != null ? "Gas Price" : "Max Fee"}：<strong>{gwei(BigInt(String(diagnostic.request.gasPrice ?? diagnostic.request.maxFeePerGas)))} Gwei</strong></span>
-          <span>Gas Limit：<strong>{BigInt(String(diagnostic.request.gas)).toString()}</strong></span>
-        </div>
-        <details open><summary className="text-button">实际传入钱包的 JSON-RPC 参数</summary>
-          <pre className="encoder-tx-data">{JSON.stringify({ method: "eth_sendTransaction", params: [diagnostic.request] }, null, 2)}</pre>
-          <button type="button" className="text-button" onClick={() => { void navigator.clipboard.writeText(JSON.stringify({ method: "eth_sendTransaction", params: [diagnostic.request] }, null, 2)).catch(() => {}); }}>复制请求参数</button>
-        </details>
-        {diagnostic.hash && <div className="encoder-tx-status">
-          <p className="mp-hash"><code>{diagnostic.hash}</code></p>
-          {!comparison && <p className="encoder-hint">已获得 Hash，等待 RPC 查询到广播交易。</p>}
-          {comparison && <>
-            <div className={"encoder-feedback" + (comparison.status === "mismatch" ? " error" : "")} role="status">{comparison.status === "mismatch" ? "实际广播参数与请求不一致，请检查钱包设置；不能据此认定原交易已取消。" : comparison.status === "match" ? "已返回的交易参数与请求一致（不代表已确认或取消成功）。" : "RPC 未返回全部参数，尚不能确认一致。"}</div>
-            <div className="mp-table-wrap"><table className="mp-table"><thead><tr><th>参数</th><th>请求值</th><th>实际值</th><th>核对</th></tr></thead><tbody>{comparison.fields.map((field) => <tr key={field.name}><td>{field.name}</td><td>{field.requested}</td><td>{field.actual}</td><td style={{ color: field.state === "mismatch" ? "#bb454d" : field.state === "match" ? "#13845b" : "#718378" }}>{field.state === "mismatch" ? "不一致" : field.state === "match" ? "一致" : "未知"}</td></tr>)}</tbody></table></div>
-          </>}
-          {checkError && <p className="encoder-hint">{checkError}</p>}
-        </div>}
-      </section>}
       <section className="mp-card mp-help"><h2>使用说明</h2><p>加速：保留原 Nonce、目标、金额和 Data，仅提高费用。</p><p>取消：使用相同 Nonce 发送给自己的 0 金额交易，先被打包的交易生效。已经上链的交易无法取消。</p><p>待打包时间为本地首次发现时间，非网络广播时间。公共 RPC 无法保证看到全部交易。</p></section>
     </div>
     {selected && <aside className="mp-card mp-adjust">
