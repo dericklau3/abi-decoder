@@ -261,3 +261,13 @@ kbd { font-family: inherit; font-size: 10px; line-height: 1.6; background: #f1f5
 .encoder-tx-receipt { margin-top: 14px; padding: 12px; border: 1px solid var(--line); border-radius: 6px; font-size: 12px; color: #315440; overflow-wrap: anywhere; }
 .encoder-tx-receipt code { display: block; margin-top: 7px; font-size: 11px; }
 .encoder-tx-receipt .encoder-tx-actions { justify-content: space-between; }
+
+/* Per-transaction confirmation indicators */
+.encoder-tx-hash { display: flex; align-items: center; gap: 8px; margin-top: 7px; }
+.encoder-tx-receipt .encoder-tx-hash code { margin-top: 0; min-width: 0; overflow-wrap: anywhere; }
+.encoder-tx-indicator { width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; border-radius: 50%; }
+.encoder-tx-indicator.success { background: #13845b; color: #fff; }
+.encoder-tx-indicator.failed { background: #dc3545; color: #fff; }
+.encoder-tx-spinner { width: 14px; height: 14px; border: 2px solid #dce5df; border-top-color: #13845b; border-radius: 50%; animation: encoderTxSpin .8s linear infinite; }
+@keyframes encoderTxSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .encoder-tx-spinner { animation: none !important; } }

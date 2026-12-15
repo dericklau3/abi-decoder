@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { buildRawTransaction, simulateRawTransaction, sendSimulatedRawTransaction, type RawRpc } from "./encoder-transaction-utils";
+import { buildRawTransaction, simulateRawTransaction, sendRawTransaction, readRawReceipt, type RawRpc } from "./encoder-transaction-utils";
 
 const input = { chainId: 56, account: "0x0000000000000000000000000000000000000001", to: "0x0000000000000000000000000000000000000002", data: "0x12345678", value: "0.5", decimals: 18, gas: "" };
 const tx = buildRawTransaction(input);
@@ -37,22 +37,44 @@ describe("encoder raw transaction", () => {
     expect(calls.find((call) => call.method === "eth_call")?.params[0]).toEqual({ from: tx.from, to: tx.to, value: tx.value, data: tx.data, gas: result.gas });
     expect(calls.some((call) => call.method === "eth_sendTransaction")).toBe(false);
   });
-  test("revert, mismatched chain/account, missing code and insufficient gas never send", async () => {
-    for (const overrides of [{ eth_call: new Error("revert") }, { eth_chainId: "0x1" }, { eth_accounts: [] }, { eth_getCode: "0x" }, { eth_estimateGas: "0xffff" }]) {
+  test("optional simulation rejects a revert without sending", async () => {
+    const { rpc, calls } = mock({ eth_call: new Error("revert") });
+    await expect(simulateRawTransaction(rpc, tx)).rejects.toThrow();
+    expect(calls.some((call) => call.method === "eth_sendTransaction")).toBe(false);
+  });
+  test("direct send skips simulation and wallet estimates automatic gas", async () => {
+    const { rpc, calls } = mock({ eth_call: new Error("revert"), eth_estimateGas: new Error("unavailable") });
+    expect(await sendRawTransaction(rpc, tx, () => true)).toBe(hash);
+    expect(calls.map((call) => call.method)).toEqual(["eth_chainId", "eth_accounts", "eth_sendTransaction"]);
+    expect(calls.at(-1)?.params).toEqual([{ from: tx.from, to: tx.to, data: tx.data, value: tx.value, chainId: "0x38" }]);
+  });
+  test("direct send preserves custom gas", async () => {
+    const { rpc, calls } = mock();
+    await sendRawTransaction(rpc, { ...tx, gas: "0x6270" }, () => true);
+    expect(calls.at(-1)?.params).toEqual([{ from: tx.from, to: tx.to, data: tx.data, value: tx.value, gas: "0x6270", chainId: "0x38" }]);
+  });
+  test("mismatched chain or account never sends", async () => {
+    for (const overrides of [{ eth_chainId: "0x1" }, { eth_accounts: [] }]) {
       const { rpc, calls } = mock(overrides);
-      await expect(sendSimulatedRawTransaction(rpc, tx, "0x6270", () => true)).rejects.toThrow();
+      await expect(sendRawTransaction(rpc, tx, () => true)).rejects.toThrow();
       expect(calls.some((call) => call.method === "eth_sendTransaction")).toBe(false);
     }
   });
-  test("invalidates changed inputs during recheck", async () => {
+  test("invalidates changed inputs before wallet request", async () => {
     const { rpc, calls } = mock();
     let checks = 0;
-    await expect(sendSimulatedRawTransaction(rpc, tx, "0x6270", () => ++checks === 1)).rejects.toThrow();
+    await expect(sendRawTransaction(rpc, tx, () => ++checks === 1)).rejects.toThrow();
     expect(calls.some((call) => call.method === "eth_sendTransaction")).toBe(false);
   });
-  test("only sends the approved raw transaction after rechecking", async () => {
-    const { rpc, calls } = mock();
-    expect(await sendSimulatedRawTransaction(rpc, tx, "0x6270", () => true)).toBe(hash);
-    expect(calls.at(-1)).toEqual({ method: "eth_sendTransaction", params: [{ from: tx.from, to: tx.to, data: tx.data, value: tx.value, gas: "0x6270", chainId: "0x38" }] });
+  test("receipt statuses distinguish pending, success and failure", async () => {
+    for (const [receipt, expected] of [[null, "pending"], [{ transactionHash: hash, status: "0x1" }, "success"], [{ transactionHash: hash, status: "0x0" }, "failed"]] as const) {
+      const { rpc } = mock({ eth_getTransactionReceipt: receipt });
+      expect(await readRawReceipt(rpc, tx.chainId, hash)).toBe(expected);
+    }
+  });
+  test("network changes and RPC errors are not failed receipts", async () => {
+    await expect(readRawReceipt(mock({ eth_chainId: "0x1" }).rpc, tx.chainId, hash)).rejects.toThrow();
+    await expect(readRawReceipt(mock({ eth_getTransactionReceipt: new Error("RPC unavailable") }).rpc, tx.chainId, hash)).rejects.toThrow();
+    await expect(readRawReceipt(mock({ eth_getTransactionReceipt: { transactionHash: "0xwrong", status: "0x0" } }).rpc, tx.chainId, hash)).rejects.toThrow();
   });
 });

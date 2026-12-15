@@ -48,10 +48,10 @@ export async function assertRawWallet(rpc: RawRpc, tx: RawTransaction) {
   const chain = await rpc.send("eth_chainId", []);
   const accounts = await rpc.send("eth_accounts", []);
   if (typeof chain !== "string" || !/^0x[0-9a-f]+$/i.test(chain) || BigInt(chain) !== BigInt(tx.chainId)) {
-    throw new Error("钱包网络已变化，请重新模拟");
+    throw new Error("钱包网络已变化，请确认当前网络");
   }
   if (!Array.isArray(accounts) || typeof accounts[0] !== "string" || accounts[0].toLowerCase() !== tx.from.toLowerCase()) {
-    throw new Error("钱包账户已变化，请重新模拟");
+    throw new Error("钱包账户已变化，请确认当前账户");
   }
 }
 
@@ -77,22 +77,48 @@ export async function simulateRawTransaction(rpc: RawRpc, tx: RawTransaction): P
   return { gas, estimate, returnData };
 }
 
-export async function sendSimulatedRawTransaction(
+export async function sendRawTransaction(
   rpc: RawRpc,
   tx: RawTransaction,
-  approvedGas: string,
   isCurrent: () => boolean,
 ): Promise<string> {
-  if (!isCurrent()) throw new Error("交易参数已变化，请重新模拟");
-  // Recheck the exact gas limit the user approved; never silently change it.
-  const checked = await simulateRawTransaction(rpc, { ...tx, gas: approvedGas });
-  if (!isCurrent()) throw new Error("交易参数已变化，请重新模拟");
+  if (!isCurrent()) throw new Error("交易参数已变化，请重新确认");
+  await assertRawWallet(rpc, tx);
+  if (!isCurrent()) throw new Error("交易参数已变化，请重新确认");
+  // No mandatory eth_call or estimateGas: without a custom gas limit,
+  // the wallet supplies its own estimate.
   const hash = await rpc.send("eth_sendTransaction", [{
-    ...rpcFields(tx, checked.gas),
+    ...rpcFields(tx),
     chainId: toQuantity(tx.chainId),
   }]);
   if (typeof hash !== "string" || !/^0x[0-9a-fA-F]{64}$/.test(hash)) {
     throw new Error("钱包返回无效的交易哈希，请先检查钱包交易记录");
   }
   return hash;
+}
+
+export type RawReceiptStatus = "pending" | "success" | "failed";
+
+export async function readRawReceipt(
+  rpc: RawRpc,
+  chainId: number,
+  hash: string,
+): Promise<RawReceiptStatus> {
+  const checkNetwork = async () => {
+    const chain = await rpc.send("eth_chainId", []);
+    if (typeof chain !== "string" || !/^0x[0-9a-f]+$/i.test(chain) || BigInt(chain) !== BigInt(chainId)) {
+      throw new Error("交易所在网络已切换");
+    }
+  };
+  await checkNetwork();
+  const receipt = await rpc.send("eth_getTransactionReceipt", [hash]);
+  await checkNetwork();
+  if (receipt === null) return "pending";
+  if (typeof receipt !== "object" || receipt === null ||
+      !("transactionHash" in receipt) || typeof receipt.transactionHash !== "string" ||
+      receipt.transactionHash.toLowerCase() !== hash.toLowerCase() ||
+      !("status" in receipt)) throw new Error("RPC 返回无效的交易回执");
+  if (receipt.status === "0x1") return "success";
+  if (receipt.status === "0x0") return "failed";
+  throw new Error("RPC 返回未知的交易状态");
 }
