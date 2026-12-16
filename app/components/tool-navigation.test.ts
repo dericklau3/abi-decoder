@@ -8,7 +8,7 @@ describe("Chainbox navigation", () => {
       ["/abi-manager", "abi"], ["/abi-selectors", "abi"],
       ["/proxy-lookup/", "inspect"], ["/storage-layout", "inspect"],
       ["/address", "convert"], ["/contract-address", "convert"],
-      ["/mempool", "mempool"], ["/contract-interaction", "contract"], ["/relationship", "relationship"],
+      ["/cancel-transaction", "cancel-transaction"], ["/mempool", "cancel-transaction"], ["/contract-interaction", "contract"], ["/relationship", "relationship"],
     ]) expect(getToolForPath(path)?.id).toBe(id);
   });
   test("未知网址不会误选工具，导航恰好十一个入口", () => {

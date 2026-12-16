@@ -1,7 +1,7 @@
 export const tools = [
   { id: "codec", name: "编码 / 解码", href: "/", aliases: ["/transaction-encoder"], icon: "code", group: "常用", description: "Calldata、事件与部署参数的编码和解码" },
   { id: "abi", name: "ABI", href: "/abi-manager", aliases: ["/abi-selectors"], icon: "file", group: "常用", description: "管理 ABI，查看函数、事件与自定义错误" },
-  { id: "mempool", name: "交易池 (Mempool)", href: "/mempool", aliases: [], icon: "layers", group: "链上", description: "查看待打包交易、加速及取消交易" },
+  { id: "cancel-transaction", name: "取消交易", href: "/cancel-transaction", aliases: ["/mempool"], icon: "close", group: "链上", description: "手动指定 Nonce 与费用取消未确认交易" },
   { id: "contract", name: "合约交互", href: "/contract-interaction", aliases: [], icon: "cube", group: "链上", description: "连接合约，读取状态或调用写入方法" },
   { id: "inspect", name: "代理与存储", href: "/proxy-lookup", aliases: ["/storage-layout"], icon: "layers", group: "链上", description: "追踪代理实现，读取合约存储" },
   { id: "batch", name: "批量操作", href: "/batch", aliases: [], icon: "grid", group: "链上", description: "批量转账、查询余额与调用合约" },
