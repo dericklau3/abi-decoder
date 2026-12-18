@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { FetchRequest, JsonRpcProvider } from "ethers";
-import { normalizeRpcUrl } from "./rpc-check-utils";
+import { useWallet } from "./wallet/WalletProvider";
 import { normalizeAddressInput, ProxyMode } from "./proxy-lookup-utils";
 import { HistoryProgress, HistoryResult, queryProxyHistory } from "./proxy-history-utils";
 
@@ -11,12 +10,12 @@ const timeFormatter = new Intl.DateTimeFormat("zh-CN", {
   hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
 });
 const PAGE_SIZE = 20;
-type ActiveRequest = { controller: AbortController; provider: JsonRpcProvider };
 
-export default function ProxyHistory({ rpcUrl, proxyInput, mode, onCopy, copyMessage }: {
-  rpcUrl: string; proxyInput: string; mode: ProxyMode;
+export default function ProxyHistory({ proxyInput, mode, onCopy, copyMessage }: {
+  proxyInput: string; mode: ProxyMode;
   onCopy: (value: string, label: string) => void; copyMessage: string;
 }) {
+  const { provider, openWalletModal } = useWallet();
   const [result, setResult] = useState<HistoryResult | null>(null);
   const [progress, setProgress] = useState<HistoryProgress | null>(null);
   const [error, setError] = useState("");
@@ -24,20 +23,18 @@ export default function ProxyHistory({ rpcUrl, proxyInput, mode, onCopy, copyMes
   const [page, setPage] = useState(0);
   const [startBlock, setStartBlock] = useState("0");
   const [blockRange, setBlockRange] = useState("10000");
-  const active = useRef<ActiveRequest | null>(null);
+  const active = useRef<AbortController | null>(null);
 
   useEffect(() => {
     setResult(null); setError(""); setProgress(null); setIsLoading(false); setPage(0);
     return () => {
-      active.current?.controller.abort();
-      active.current?.provider.destroy();
+      active.current?.abort();
       active.current = null;
     };
-  }, [rpcUrl, proxyInput, mode, startBlock, blockRange]);
+  }, [provider, proxyInput, mode, startBlock, blockRange]);
 
   const cancel = () => {
-    active.current?.controller.abort();
-    active.current?.provider.destroy();
+    active.current?.abort();
     active.current = null;
     setIsLoading(false);
     setProgress(null);
@@ -47,31 +44,30 @@ export default function ProxyHistory({ rpcUrl, proxyInput, mode, onCopy, copyMes
   const query = async () => {
     if (active.current) return;
     setResult(null); setError(""); setProgress(null); setPage(0);
-    let request: ActiveRequest | null = null;
+    let request: AbortController | null = null;
     try {
-      const url = normalizeRpcUrl(rpcUrl);
+      if (!provider) {
+        openWalletModal();
+        return;
+      }
       const address = normalizeAddressInput(proxyInput);
       if (!address) throw new Error("请输入 Proxy 地址");
       if (!/^\d+$/.test(startBlock.trim())) throw new Error("开始区块必须是非负整数");
       if (!/^\d+$/.test(blockRange.trim())) throw new Error("每次扫描区块数必须是正整数");
-      const fetch = new FetchRequest(url);
-      fetch.timeout = 15_000;
-      const provider = new JsonRpcProvider(fetch, undefined, { batchMaxCount: 1, cacheTimeout: -1 });
-      request = { controller: new AbortController(), provider };
+      request = new AbortController();
       active.current = request;
       setIsLoading(true);
       const history = await queryProxyHistory(provider, address, mode, {
         startBlock: Number(startBlock), blockRange: Number(blockRange),
-        signal: request.controller.signal,
+        signal: request.signal,
         onProgress: value => { if (active.current === request) setProgress(value); },
       });
       if (active.current === request) setResult(history);
     } catch (cause) {
       if (!request || active.current === request) {
-        setError(cause instanceof Error ? cause.message : "历史查询未完成，请检查 RPC 和地址");
+        setError(cause instanceof Error ? cause.message : "历史查询未完成，请检查钱包网络和地址");
       }
     } finally {
-      request?.provider.destroy();
       if (active.current === request) {
         active.current = null;
         setIsLoading(false);
@@ -95,7 +91,7 @@ export default function ProxyHistory({ rpcUrl, proxyInput, mode, onCopy, copyMes
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="text-lg font-semibold text-slate-900">Impl 历史</h2>
-          <p className="mt-1 text-sm text-slate-500">使用上方 RPC、Proxy 地址和代理类型，查询部署初始化及历次实现变更。</p>
+          <p className="mt-1 text-sm text-slate-500">使用钱包当前网络、上方 Proxy 地址和代理类型，查询部署初始化及历次实现变更。</p>
         </div>
         <button type="button" onClick={isLoading ? cancel : query}
           className="shrink-0 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-800">
@@ -124,7 +120,7 @@ export default function ProxyHistory({ rpcUrl, proxyInput, mode, onCopy, copyMes
       </p>
       <div aria-live="polite" role="status">
         {isLoading && <div className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">
-          <p className="break-all">{progress?.label ?? "连接 RPC 并读取当前实现…"}</p>
+          <p className="break-all">{progress?.label ?? "读取当前实现…"}</p>
           {progress && <>
             <p className="mt-1">本轮扫描 {percent}% · {progress.scannedBlock.toLocaleString()} / {progress.totalBlock.toLocaleString()} 个区块</p>
             <progress className="mt-2 h-2 w-full accent-slate-900" value={progress.scannedBlock} max={progress.totalBlock} aria-label="本轮历史扫描进度" />

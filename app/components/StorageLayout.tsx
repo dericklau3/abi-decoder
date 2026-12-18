@@ -1,9 +1,9 @@
 "use client";
 
 import { ChangeEvent, DragEvent, useMemo, useState } from "react";
+import { useWallet } from "./wallet/WalletProvider";
 import type { ContractConnection } from "./contract-connection";
 import {
-  JsonRpcProvider,
   getAddress,
   isAddress,
   keccak256,
@@ -23,26 +23,6 @@ import {
   type StoragePathSegment,
 } from "./storage-layout-utils";
 
-const ensureRpcUrl = (value: string) => {
-  const trimmed = value.trim();
-  if (!trimmed) {
-    throw new Error("请输入 Chain RPC");
-  }
-
-  try {
-    const url = new URL(trimmed);
-    if (url.protocol !== "http:" && url.protocol !== "https:") {
-      throw new Error("Chain RPC 需要是 http(s) URL");
-    }
-    return trimmed;
-  } catch (error) {
-    if (error instanceof Error && error.message === "Chain RPC 需要是 http(s) URL") {
-      throw error;
-    }
-    throw new Error("请输入有效的 Chain RPC URL");
-  }
-};
-
 const normalizeAddressInput = (value: string) => {
   const trimmed = value.trim();
   if (!trimmed) {
@@ -56,7 +36,7 @@ const normalizeAddressInput = (value: string) => {
 };
 
 const extractErrorMessage = (error: unknown) =>
-  error instanceof Error ? error.message : "读取失败，请检查 RPC、地址和参数";
+  error instanceof Error ? error.message : "读取失败，请检查钱包网络、地址和参数";
 
 type ReadResult = {
   decoded: string;
@@ -236,13 +216,13 @@ const buildReadPlan = (
   return { inputs, structDescriptions, targets };
 };
 
-const StorageLayout = ({ connection }: { connection?: ContractConnection }) => {
-  const [localRpcUrl, setLocalRpcUrl] = useState("");
-  const [localAddress, setLocalAddress] = useState("");
-  const { rpcUrl, address: contractInput, setRpcUrl, setAddress: setContractInput } = connection ?? {
-    rpcUrl: localRpcUrl, address: localAddress, setRpcUrl: setLocalRpcUrl, setAddress: setLocalAddress,
-  };
-  const [layoutInput, setLayoutInput] = useState("");
+const StorageLayout = ({ connection, layoutInput, setLayoutInput }: {
+  connection: ContractConnection;
+  layoutInput: string;
+  setLayoutInput: (value: string) => void;
+}) => {
+  const { provider, openWalletModal } = useWallet();
+  const { address: contractInput, setAddress: setContractInput } = connection;
   const [errorMessage, setErrorMessage] = useState("");
   const [copyMessage, setCopyMessage] = useState("");
   const [isDraggingLayoutFile, setIsDraggingLayoutFile] = useState(false);
@@ -335,6 +315,10 @@ const StorageLayout = ({ connection }: { connection?: ContractConnection }) => {
   };
 
   const readEntry = async (entry: StorageEntry, plan: SlotReadPlan) => {
+    if (!provider) {
+      openWalletModal();
+      return;
+    }
     const currentInputs = rowStates[entry.label]?.inputs ?? {};
     setRowStates((current) => ({
       ...current,
@@ -351,9 +335,7 @@ const StorageLayout = ({ connection }: { connection?: ContractConnection }) => {
         throw new Error("请先解析 storage-layout");
       }
 
-      const normalizedRpcUrl = ensureRpcUrl(rpcUrl);
       const contractAddress = normalizeAddressInput(contractInput);
-      const provider = new JsonRpcProvider(normalizedRpcUrl);
       const readableTargets = plan.targets.filter((target) =>
         isTargetReady(target, currentInputs),
       );
@@ -434,7 +416,7 @@ const StorageLayout = ({ connection }: { connection?: ContractConnection }) => {
           StorageLayout
         </h1>
         <p className="max-w-3xl text-sm text-slate-600 md:text-base">
-          粘贴 Solidity storage-layout.json，通过 RPC 直接读取 internal/private 状态。
+          粘贴 Solidity storage-layout.json，通过钱包当前网络 直接读取 internal/private 状态。
         </p>
       </div>
 
@@ -443,7 +425,7 @@ const StorageLayout = ({ connection }: { connection?: ContractConnection }) => {
           <div>
             <h2 className="text-lg font-semibold text-slate-900">输入</h2>
             <p className="mt-1 text-sm text-slate-500">
-              RPC、合约地址和 storage layout 都只保存在当前页面状态里。
+              使用钱包当前网络读取合约状态。合约地址和 Storage Layout 仅保留在当前页面。
             </p>
           </div>
           <label className="w-fit cursor-pointer rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:text-slate-900">
@@ -457,20 +439,7 @@ const StorageLayout = ({ connection }: { connection?: ContractConnection }) => {
           </label>
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-2">
-          <div>
-            <label className="mb-2 block text-sm font-medium text-slate-700">
-              Chain RPC
-            </label>
-            <input
-              type="url"
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm focus:border-slate-400 focus:outline-none"
-              value={rpcUrl}
-              onChange={(event) => setRpcUrl(event.target.value)}
-              placeholder="https://..."
-            />
-          </div>
-
+        <div className="grid gap-4">
           <div>
             <label className="mb-2 block text-sm font-medium text-slate-700">
               合约地址

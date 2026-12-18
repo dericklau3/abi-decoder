@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { useWallet } from "./wallet/WalletProvider";
 import type { ContractConnection } from "./contract-connection";
-import { Contract, JsonRpcProvider } from "ethers";
+import { Contract } from "ethers";
 import ProxyHistory from "./ProxyHistory";
 import {
   BEACON_ABI,
@@ -19,26 +20,6 @@ import {
 const modeLabels: Record<ProxyMode, string> = {
   erc1967: "ERC1967 / Transparent",
   beacon: "Beacon",
-};
-
-const ensureRpcUrl = (value: string) => {
-  const trimmed = value.trim();
-  if (!trimmed) {
-    throw new Error("请输入 Chain RPC");
-  }
-
-  try {
-    const url = new URL(trimmed);
-    if (url.protocol !== "http:" && url.protocol !== "https:") {
-      throw new Error("Chain RPC 需要是 http(s) URL");
-    }
-    return trimmed;
-  } catch (error) {
-    if (error instanceof Error && error.message === "Chain RPC 需要是 http(s) URL") {
-      throw error;
-    }
-    throw new Error("请输入有效的 Chain RPC URL");
-  }
 };
 
 const ResultRow = ({
@@ -83,12 +64,9 @@ const ResultRow = ({
   </div>
 );
 
-const ProxyLookup = ({ connection }: { connection?: ContractConnection }) => {
-  const [localRpcUrl, setLocalRpcUrl] = useState("");
-  const [localAddress, setLocalAddress] = useState("");
-  const { rpcUrl, address: proxyInput, setRpcUrl, setAddress: setProxyInput } = connection ?? {
-    rpcUrl: localRpcUrl, address: localAddress, setRpcUrl: setLocalRpcUrl, setAddress: setLocalAddress,
-  };
+const ProxyLookup = ({ connection }: { connection: ContractConnection }) => {
+  const { provider, openWalletModal } = useWallet();
+  const { address: proxyInput, setAddress: setProxyInput } = connection;
   const [mode, setMode] = useState<ProxyMode>("erc1967");
   const [result, setResult] = useState<ProxyLookupResult | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
@@ -105,7 +83,6 @@ const ProxyLookup = ({ connection }: { connection?: ContractConnection }) => {
   };
 
   const handleClear = () => {
-    setRpcUrl("");
     setProxyInput("");
     setMode("erc1967");
     setResult(null);
@@ -115,19 +92,21 @@ const ProxyLookup = ({ connection }: { connection?: ContractConnection }) => {
   };
 
   const resolveProxy = async () => {
+    if (!provider) {
+      openWalletModal();
+      return;
+    }
     setIsLoading(true);
     setErrorMessage("");
     setResult(null);
     setCopyMessage("");
 
     try {
-      const normalizedRpcUrl = ensureRpcUrl(rpcUrl);
       const proxyAddress = normalizeAddressInput(proxyInput);
       if (!proxyAddress) {
         throw new Error("请输入 Proxy 地址");
       }
 
-      const provider = new JsonRpcProvider(normalizedRpcUrl);
 
       if (mode === "erc1967") {
         const implementationSlotValue = await provider.getStorage(
@@ -187,7 +166,7 @@ const ProxyLookup = ({ connection }: { connection?: ContractConnection }) => {
         ],
       });
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "查询失败，请检查 RPC 和地址");
+      setErrorMessage(error instanceof Error ? error.message : "查询失败，请检查钱包网络 和地址");
     } finally {
       setIsLoading(false);
     }
@@ -203,7 +182,7 @@ const ProxyLookup = ({ connection }: { connection?: ContractConnection }) => {
           Proxy 查询
         </h1>
         <p className="max-w-3xl text-sm text-slate-600 md:text-base">
-          输入 Chain RPC 和代理地址，按 OpenZeppelin ERC-1967 标准查询 implementation。
+          输入代理地址，按 OpenZeppelin ERC-1967 标准查询 implementation。
         </p>
       </div>
 
@@ -221,19 +200,6 @@ const ProxyLookup = ({ connection }: { connection?: ContractConnection }) => {
         </div>
 
         <div className="grid gap-4">
-          <div>
-            <label className="mb-2 block text-sm font-medium text-slate-700">
-              Chain RPC
-            </label>
-            <input
-              type="url"
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm focus:border-slate-400 focus:outline-none"
-              value={rpcUrl}
-              onChange={(event) => setRpcUrl(event.target.value)}
-              placeholder="https://..."
-            />
-          </div>
-
           <div>
             <label className="mb-2 block text-sm font-medium text-slate-700">
               Proxy 地址
@@ -322,7 +288,7 @@ const ProxyLookup = ({ connection }: { connection?: ContractConnection }) => {
           </div>
         </section>
       )}
-      <ProxyHistory rpcUrl={rpcUrl} proxyInput={proxyInput} mode={mode} onCopy={handleCopy} copyMessage={copyMessage} />
+      <ProxyHistory proxyInput={proxyInput} mode={mode} onCopy={handleCopy} copyMessage={copyMessage} />
     </div>
   );
 };

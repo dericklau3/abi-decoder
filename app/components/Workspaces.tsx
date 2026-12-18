@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useState } from "react";
+import { useWallet } from "./wallet/WalletProvider";
 import ToolWorkspace from "./ToolWorkspace";
 
 const loading = () => <div className="workspace-loading" role="status">正在准备工具…</div>;
@@ -29,12 +30,13 @@ export function AbiWorkspace({ defaultTab = "manage" }: { defaultTab?: string })
 }
 
 export function InspectWorkspace({ defaultTab = "proxy" }: { defaultTab?: string }) {
-  const [rpcUrl, setRpcUrl] = useState("");
+  const { chainId } = useWallet();
+  const [layoutInput, setLayoutInput] = useState("");
   const [address, setAddress] = useState("");
-  const connection = { rpcUrl, address, setRpcUrl, setAddress };
+  const connection = { address, setAddress };
   return <ToolWorkspace title="代理与存储" description="追踪代理实现，按 Storage Layout 读取合约状态。" defaultTab={defaultTab} tabs={[
-    { id: "proxy", label: "代理解析", icon: "layers", content: <ProxyLookup connection={connection} /> },
-    { id: "storage", label: "Storage Layout", icon: "grid", content: <StorageLayout connection={connection} /> },
+    { id: "proxy", label: "代理解析", icon: "layers", content: <ProxyLookup key={chainId} connection={connection} /> },
+    { id: "storage", label: "Storage Layout", icon: "grid", content: <StorageLayout key={chainId} connection={connection} layoutInput={layoutInput} setLayoutInput={setLayoutInput} /> },
   ]} />;
 }
 
