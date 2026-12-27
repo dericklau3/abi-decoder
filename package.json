@@ -21,6 +21,7 @@
     "wagmi": "^3.7.12"
   },
   "overrides": {
+    "es-toolkit": "1.53.1",
     "qr": "0.5.1",
     "zod": "4.6.6",
     "follow-redirects": "1.16.2",
