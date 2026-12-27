@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import GoogleAnalytics from "./components/GoogleAnalytics";
 import WalletRootProvider from "./components/wallet/WalletRootProvider";
+
+const gaId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim();
 
 export const metadata: Metadata = {
   title: "Chainbox",
@@ -16,6 +19,9 @@ export default function RootLayout({
     <html lang="zh-CN">
       <body className="antialiased">
         <WalletRootProvider>{children}</WalletRootProvider>
+        {process.env.NODE_ENV === "production" && gaId && /^G-[A-Z0-9]+$/.test(gaId) && (
+          <GoogleAnalytics id={gaId} />
+        )}
       </body>
     </html>
   );
