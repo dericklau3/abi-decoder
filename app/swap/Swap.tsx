@@ -15,7 +15,15 @@ import {
   swapRequest,
   type Token,
 } from "./v2";
-import { feeLabel, getV3Quote, tiers, v3Networks, v3Request } from "./v3";
+import {
+  feeLabel,
+  parseFeePercent,
+  getV3Quote,
+  readWrapped,
+  tiers,
+  v3Networks,
+  v3Request,
+} from "./v3";
 import "./swap.css";
 const routers: Record<number, string> = {
   1: "0x7a250d5630B4cF539739dF2C5dAcb4c659F2488D",
@@ -102,7 +110,14 @@ function Options({
   save: (s: Settings) => void;
   v3: boolean;
 }) {
-  const [draft, set] = useState(value);
+  const isCustom = value.fee !== "0" && !tiers.includes(Number(value.fee));
+  const [customFee, setCustomFee] = useState(
+    isCustom ? String(Number(value.fee) / 10000) : "",
+  );
+  const [draft, set] = useState({
+    ...value,
+    fee: isCustom ? "custom" : value.fee,
+  });
   const [error, fail] = useState("");
   function field(key: keyof Settings, label: string) {
     return (
@@ -124,7 +139,13 @@ function Options({
       )
         throw Error("有效期为 1 到 1440 分钟");
       bps(draft.slip);
-      save(draft);
+      save({
+        ...draft,
+        fee:
+          draft.fee === "custom"
+            ? String(parseFeePercent(customFee))
+            : draft.fee,
+      });
     } catch (e) {
       fail(e instanceof Error ? e.message : "请检查兑换设置");
     }
@@ -142,7 +163,10 @@ function Options({
             流动池费率
             <select
               value={draft.fee}
-              onChange={(e) => set({ ...draft, fee: e.target.value })}
+              onChange={(e) => {
+                fail("");
+                set({ ...draft, fee: e.target.value });
+              }}
             >
               <option value="0">自动选择（比较各费率）</option>
               {tiers.map((f) => (
@@ -150,7 +174,22 @@ function Options({
                   {feeLabel(f)}
                 </option>
               ))}
+              <option value="custom">自定义</option>
             </select>
+          </label>
+        )}
+        {v3 && draft.fee === "custom" && (
+          <label>
+            自定义费率 (%)
+            <input
+              inputMode="decimal"
+              placeholder="例如 0.15，最多四位小数"
+              value={customFee}
+              onChange={(e) => {
+                fail("");
+                setCustomFee(e.target.value);
+              }}
+            />
           </label>
         )}
         <div className="sw-row">
@@ -200,7 +239,7 @@ function Exchange() {
     !v2Preset && v3Networks[chain] ? "V3" : "V2",
   );
   const v3 = protocol === "V3";
-  const [custom, setCustom] = useState({ V2: "", V3: "", quoter: "" });
+  const [custom, setCustom] = useState({ V2: "", V3: "" });
   const [modal, show] = useState<"from" | "to" | "options" | "preview" | null>(
     null,
   );
@@ -212,14 +251,9 @@ function Exchange() {
   const routerKey = v3 ? "V3" : "V2";
   const preset = (v3 ? network?.router : routers[chain]) || "";
   const routerInput = custom[routerKey] || preset;
-  const quoter = v3 ? custom.quoter || network?.quoter || "" : "";
   const valid = (s: string) =>
     /^0x[0-9a-f]{40}$/i.test(s) && isAddress(s) && !/^0x0{40}$/.test(s);
-  const configError = !valid(routerInput)
-    ? "请输入有效的 Router 地址"
-    : v3 && !valid(quoter)
-      ? "请输入有效的 QuoterV2 地址"
-      : "";
+  const configError = !valid(routerInput) ? "请输入有效的 Router 地址" : "";
   const router = configError ? "" : routerInput;
   function addressInput(
     key: keyof typeof custom,
@@ -301,13 +335,38 @@ function Exchange() {
       return { pay, receive, allowance: allowance as bigint };
     },
   });
+  const balance = funds.data?.pay;
+  const approve =
+    !!from.address && funds.data !== undefined && funds.data.allowance < amount;
+  const wrapped = useQuery({
+    queryKey: [...base, "wrapped", router],
+    enabled: v3 && !!provider && !!router,
+    queryFn: () => readWrapped(provider!, router),
+    retry: false,
+    staleTime: 60000,
+  });
+  const sameAsset =
+    v3 &&
+    !!to &&
+    !!wrapped.data &&
+    (from.address || wrapped.data) === (to.address || wrapped.data);
+  const canSimulate =
+    !v3 ||
+    (!!wrapped.data &&
+      !wrapped.isError &&
+      !sameAsset &&
+      !approve &&
+      balance !== undefined &&
+      balance >= amount &&
+      !funds.isError);
+  const needsApproval = v3 && approve;
   const quote = useQuery({
     ...query,
     queryKey: [
       ...base,
       "quote",
       protocol,
-      quoter,
+      v3 ? wrapped.data : null,
       settings.fee,
       router,
       from.address,
@@ -315,13 +374,20 @@ function Exchange() {
       input,
       settings.slip,
     ],
-    enabled: !!provider && !!router && !!to && amount > 0n && input === settled,
+    enabled:
+      canSimulate &&
+      !!provider &&
+      !!router &&
+      !!to &&
+      amount > 0n &&
+      input === settled,
     queryFn: async () => {
       const q = v3
         ? await getV3Quote(
             provider!,
             router,
-            quoter,
+            account,
+            wrapped.data!,
             from,
             to!,
             amount,
@@ -334,9 +400,9 @@ function Exchange() {
       return { ...q, min: deduct(q.out, bps(settings.slip)) };
     },
   });
-  const q = quote.isError || input !== settled ? undefined : quote.data;
-  const balance = funds.data?.pay;
-  const approve = !!from.address && (funds.data?.allowance ?? 0n) < amount;
+  const q =
+    !canSimulate || quote.isError || input !== settled ? undefined : quote.data;
+
   const reset = approve && !!funds.data?.allowance;
   const action = reset
     ? "清零旧授权"
@@ -344,39 +410,40 @@ function Exchange() {
       ? "授权 " + from.symbol
       : "确认兑换";
   async function prepareRequest() {
-    if (!provider || !q || !to) throw Error("请重新获取报价");
+    if (!provider || !to || !router) throw Error("请检查钱包和 Router");
+    if (approve)
+      return {
+        to: from.address,
+        data: erc20.encodeFunctionData("approve", [
+          router,
+          reset ? 0n : amount,
+        ]),
+      };
+    if (!q) throw Error("请重新获取报价");
     const block = await provider.getBlock("latest");
     if (!block) throw Error("无法读取区块时间");
-    return approve
-      ? {
-          to: from.address,
-          data: erc20.encodeFunctionData("approve", [
-            router,
-            reset ? 0n : amount,
-          ]),
-        }
-      : v3
-        ? v3Request(
-            router,
-            from,
-            to,
-            amount,
-            q.path,
-            q.fees,
-            q.min,
-            account,
-            block.timestamp + Number(settings.minutes) * 60,
-          )
-        : swapRequest(
-            router,
-            from,
-            to,
-            amount,
-            q.path,
-            q.min,
-            account,
-            block.timestamp + Number(settings.minutes) * 60,
-          );
+    return v3
+      ? v3Request(
+          router,
+          from,
+          to,
+          amount,
+          q.path,
+          q.fees,
+          q.min,
+          account,
+          block.timestamp + Number(settings.minutes) * 60,
+        )
+      : swapRequest(
+          router,
+          from,
+          to,
+          amount,
+          q.path,
+          q.min,
+          account,
+          block.timestamp + Number(settings.minutes) * 60,
+        );
   }
   const gas = useQuery({
     queryKey: [
@@ -394,7 +461,12 @@ function Exchange() {
       reset,
       settings.minutes,
     ],
-    enabled: !!provider && !!q && !!to && modal === "preview" && !busy,
+    enabled:
+      !!provider &&
+      (!!q || needsApproval) &&
+      !!to &&
+      modal === "preview" &&
+      !busy,
     retry: false,
     queryFn: async () => {
       const request = await prepareRequest();
@@ -419,11 +491,17 @@ function Exchange() {
           ? "读取余额中…"
           : amount > balance || (!from.address && amount === balance)
             ? "余额不足，请预留 Gas"
-            : !q
-              ? quote.isError
-                ? "报价失败"
-                : "报价中…"
-              : "";
+            : v3 && wrapped.isError
+              ? "无法读取 Router 的 WETH9"
+              : v3 && !wrapped.data
+                ? "读取 Router 中…"
+                : sameAsset
+                  ? "请选择不同的币种"
+                  : !q && !needsApproval
+                    ? quote.isError
+                      ? "报价失败"
+                      : "报价中…"
+                    : "";
   function select(side: "from" | "to", token: Token) {
     if (!tokens.some((t) => t.address === token.address))
       setTokens([...tokens, token]);
@@ -443,7 +521,7 @@ function Exchange() {
     setHash("");
   }
   async function submit() {
-    if (!q || !provider || !to || busy || problem) return;
+    if ((!q && !needsApproval) || !provider || !to || busy || problem) return;
     lock(true);
     show(null);
     notify("正在模拟交易…");
@@ -480,7 +558,10 @@ function Exchange() {
             ? "授权已确认，请核对报价后兑换"
             : "兑换已确认",
       );
-      await Promise.all([funds.refetch(), approve ? quote.refetch() : null]);
+      await Promise.all([
+        funds.refetch(),
+        approve && !v3 ? quote.refetch() : null,
+      ]);
     } catch (e) {
       notify(
         isError(e, "ACTION_REJECTED")
@@ -634,7 +715,6 @@ function Exchange() {
               v3 ? "SwapRouter02" : v2Preset || "V2 Router",
               preset,
             )}
-            {v3 && addressInput("quoter", "QuoterV2", network?.quoter || "")}
             {configError ? (
               <p className="sw-warn">{configError}</p>
             ) : (
@@ -698,7 +778,12 @@ function Exchange() {
           {+settings.slip >= 5 && (
             <p className="sw-warn">滑点较高，请核对最低到账量。</p>
           )}
-          {quote.isError && amount > 0n && (
+          {needsApproval && !problem && router && (
+            <p>
+              V3 需要先授权本次支付数量，确认后自动模拟报价。兑换需另行确认。
+            </p>
+          )}
+          {canSimulate && quote.isError && amount > 0n && (
             <p className="sw-warn">{quote.error.message.slice(0, 120)}</p>
           )}
           <button
@@ -809,7 +894,7 @@ function Exchange() {
           )}
           <button
             className="sw-primary"
-            disabled={busy || !!problem || !q}
+            disabled={busy || !!problem || (!q && !needsApproval)}
             onClick={submit}
           >
             {action}
