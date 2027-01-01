@@ -11,9 +11,11 @@ describe("Chainbox navigation", () => {
       ["/cancel-transaction", "cancel-transaction"], ["/mempool", "cancel-transaction"], ["/contract-interaction", "contract"], ["/relationship", "relationship"],
     ]) expect(getToolForPath(path)?.id).toBe(id);
   });
-  test("未知网址不会误选工具，导航恰好十一个入口", () => {
+  test("未知网址不会误选工具，导航恰好十二个入口", () => {
     expect(getToolForPath("/unknown")).toBeUndefined();
-    expect(tools).toHaveLength(11);
-    expect(new Set(tools.map(({ href }) => href)).size).toBe(11);
+    expect(getToolForPath("/swap/")?.id).toBe("swap");
+    expect(tools[tools.findIndex(t => t.id === "contract") + 1].id).toBe("swap");
+    expect(tools).toHaveLength(12);
+    expect(new Set(tools.map(({ href }) => href)).size).toBe(12);
   });
 });

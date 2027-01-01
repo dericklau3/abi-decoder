@@ -5,6 +5,8 @@ const paths: Record<string, string> = {
   layers: "m12 3 10 5-10 5L2 8Zm-10 9 10 5 10-5M2 16l10 5 10-5",
   grid: "M3 3h7v7H3Zm11 0h7v7h-7ZM3 14h7v7H3Zm11 0h7v7h-7Z",
   network: "M9 3h6v6H9ZM2 15h6v6H2Zm14 0h6v6h-6ZM12 9v3M5 15v-3h14v3",
+  settings: "M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z",
+  exchange: "M4 9a8 8 0 0 1 14-3l2 3m0-5v5h-5M20 15a8 8 0 0 1-14 3l-2-3m0 5v-5h5",
   swap: "M4 7h16m-4-4 4 4-4 4M20 17H4m4-4-4 4 4 4",
   braces: "M8 3H6v6l-3 3 3 3v6h2m8-18h2v6l3 3-3 3v6h-2",
   clock: "M12 8v5l3 2M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z",
