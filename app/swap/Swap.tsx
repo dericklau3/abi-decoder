@@ -1,5 +1,4 @@
 "use client";
-
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Contract, formatUnits, parseUnits, isAddress, isError } from "ethers";
 import { useQuery } from "@tanstack/react-query";
@@ -18,7 +17,6 @@ import {
 } from "./v2";
 import { feeLabel, getV3Quote, tiers, v3Networks, v3Request } from "./v3";
 import "./swap.css";
-
 const routers: Record<number, string> = {
   1: "0x7a250d5630B4cF539739dF2C5dAcb4c659F2488D",
   11155111: "0xeE567Fe1712Faf6149d80dA1E6934E354124CfE3",
@@ -90,43 +88,27 @@ function Coin({ token }: { token: Token }) {
   );
 }
 const defaults = {
-  protocol: "V2",
-  custom: "",
-  customV3: "",
-  quoter: "",
   fee: "0",
   slip: "0.5",
   minutes: "20",
-  recipient: "",
-  sell: "0",
-  buy: "0",
 };
 type Settings = typeof defaults;
 function Options({
   value,
   save,
-  preset,
-  chain,
-  from,
-  to,
+  v3,
 }: {
   value: Settings;
   save: (s: Settings) => void;
-  preset: string;
-  chain: number;
-  from: Token;
-  to?: Token;
+  v3: boolean;
 }) {
   const [draft, set] = useState(value);
-  const v3 = draft.protocol === "V3";
-  const network = v3Networks[chain];
   const [error, fail] = useState("");
-  function field(key: keyof Settings, label: string, hint = "") {
+  function field(key: keyof Settings, label: string) {
     return (
       <label>
         {label}
         <input
-          placeholder={hint}
           value={draft[key]}
           onChange={(e) => set({ ...draft, [key]: e.target.value.trim() })}
         />
@@ -135,13 +117,6 @@ function Options({
   }
   function submit() {
     try {
-      if (v3) {
-        if (!network && (!draft.customV3 || !draft.quoter))
-          throw Error("当前网络请填写 SwapRouter02 和 QuoterV2 地址");
-        address(draft.customV3 || network!.router);
-        address(draft.quoter || network!.quoter);
-      } else if (draft.custom || !preset) address(draft.custom);
-      if (draft.recipient) address(draft.recipient);
       if (
         !/^\d+$/.test(draft.minutes) ||
         +draft.minutes < 1 ||
@@ -149,14 +124,9 @@ function Options({
       )
         throw Error("有效期为 1 到 1440 分钟");
       bps(draft.slip);
-      if (!v3) [draft.sell, draft.buy].forEach(bps);
       save(draft);
     } catch (e) {
-      fail(
-        e instanceof Error && !isError(e, "INVALID_ARGUMENT")
-          ? e.message
-          : "请检查 Router、Quoter 和收款地址",
-      );
+      fail(e instanceof Error ? e.message : "请检查兑换设置");
     }
   }
   return (
@@ -167,89 +137,32 @@ function Options({
           submit();
         }}
       >
-        <div className="sw-protocol">
-          {["V2", "V3"].map((protocol) => (
-            <button
-              type="button"
-              key={protocol}
-              aria-pressed={draft.protocol === protocol}
-              onClick={() => {
-                set({ ...draft, protocol });
-                fail("");
-              }}
+        {v3 && (
+          <label>
+            流动池费率
+            <select
+              value={draft.fee}
+              onChange={(e) => set({ ...draft, fee: e.target.value })}
             >
-              {protocol === "V3" ? "Uniswap V3" : "V2 Router"}
-            </button>
-          ))}
-        </div>
-        {v3 ? (
-          <>
-            <label>
-              流动池费率
-              <select
-                value={draft.fee}
-                onChange={(e) => set({ ...draft, fee: e.target.value })}
-              >
-                <option value="0">自动选择（比较各费率）</option>
-                {tiers.map((f) => (
-                  <option key={f} value={f}>
-                    {feeLabel(f)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {field(
-              "customV3",
-              "SwapRouter02",
-              network?.router || "请输入 Router 地址",
-            )}
-            {field(
-              "quoter",
-              "QuoterV2",
-              network?.quoter || "请输入报价合约地址",
-            )}
-            <p>
-              自动比较直连和包装币中转路径。手动选择费率时，每一跳都使用该费率。
-            </p>
-            <p className="sw-warn">V3 不支持转账扣税或燃烧币，请使用 V2。</p>
-          </>
-        ) : (
-          field(
-            "custom",
-            "自定义 V2 Router",
-            preset ? "留空使用 " + preset : "请输入 Router 地址",
-          )
-        )}
-        {(v3 ? draft.customV3 : draft.custom) && (
-          <p className="sw-warn">
-            请核实合约地址。授权后该 Router 将能转走授权额度内的代币。
-          </p>
+              <option value="0">自动选择（比较各费率）</option>
+              {tiers.map((f) => (
+                <option key={f} value={f}>
+                  {feeLabel(f)}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
         <div className="sw-row">
           {field("slip", "滑点容忍度 (%)")}
           {field("minutes", "有效期（分钟）")}
         </div>
-        {field("recipient", "收款地址", "默认当前钱包")}
-        {!v3 && (
-          <>
-            <h3>燃烧 / 转账税</h3>
-            <p>
-              默认使用兼容扣税的兑换方法。已知税率时填入，普通代币填
-              0。税率不会自动识别，实际扣税超过预期可能导致交易失败。
-            </p>
-            <div className="sw-row">
-              {from.address && field("sell", "卖出税 (%)")}
-              {to?.address && field("buy", "买入税 (%)")}
-            </div>
-          </>
-        )}
         {error && <p className="sw-warn">{error}</p>}
         <button className="sw-primary">完成</button>
       </form>
     </>
   );
 }
-
 export default function Swap() {
   const { chainId, account } = useWallet();
   return <Exchange key={String(chainId) + account} />;
@@ -282,11 +195,12 @@ function Exchange() {
   const [from, setFrom] = useState<Token>(native);
   const [to, setTo] = useState<Token | undefined>(common[0]);
   const [input, change] = useState("");
-  const [settings, setSettings] = useState({
-    ...defaults,
-    protocol: !v2Preset && v3Networks[chain] ? "V3" : "V2",
-  });
-  const v3 = settings.protocol === "V3";
+  const [settings, setSettings] = useState(defaults);
+  const [protocol, setProtocol] = useState(
+    !v2Preset && v3Networks[chain] ? "V3" : "V2",
+  );
+  const v3 = protocol === "V3";
+  const [custom, setCustom] = useState({ V2: "", V3: "", quoter: "" });
   const [modal, show] = useState<"from" | "to" | "options" | "preview" | null>(
     null,
   );
@@ -295,18 +209,48 @@ function Exchange() {
   const [message, notify] = useState("");
   const [hash, setHash] = useState("");
   const network = v3Networks[chain];
-  const router = v3
-    ? settings.customV3 || network?.router || ""
-    : settings.custom || routers[chain];
-  const quoter = settings.quoter || network?.quoter || "";
-  const routerName = v3
-    ? settings.customV3
-      ? "自定义 V3"
-      : "Uniswap V3"
-    : settings.custom
-      ? "自定义 V2"
-      : v2Preset || "设置 Router";
-  const recipient = settings.recipient || account;
+  const routerKey = v3 ? "V3" : "V2";
+  const preset = (v3 ? network?.router : routers[chain]) || "";
+  const routerInput = custom[routerKey] || preset;
+  const quoter = v3 ? custom.quoter || network?.quoter || "" : "";
+  const valid = (s: string) =>
+    /^0x[0-9a-f]{40}$/i.test(s) && isAddress(s) && !/^0x0{40}$/.test(s);
+  const configError = !valid(routerInput)
+    ? "请输入有效的 Router 地址"
+    : v3 && !valid(quoter)
+      ? "请输入有效的 QuoterV2 地址"
+      : "";
+  const router = configError ? "" : routerInput;
+  function addressInput(
+    key: keyof typeof custom,
+    label: string,
+    fallback: string,
+  ) {
+    return (
+      <label className="sw-address">
+        <span>{label}</span>
+        <input
+          autoComplete="off"
+          spellCheck={false}
+          value={custom[key]}
+          placeholder={fallback || "请输入合约地址"}
+          title={custom[key] || fallback}
+          aria-invalid={!!custom[key] && !valid(custom[key])}
+          onChange={(e) =>
+            setCustom({ ...custom, [key]: e.target.value.trim() })
+          }
+        />
+        {custom[key] && (
+          <button
+            type="button"
+            onClick={() => setCustom({ ...custom, [key]: "" })}
+          >
+            {fallback ? "恢复默认" : "清空"}
+          </button>
+        )}
+      </label>
+    );
+  }
   const amount = parseAmount(input, from);
   const [settled, settle] = useState("");
   useEffect(() => {
@@ -362,15 +306,13 @@ function Exchange() {
     queryKey: [
       ...base,
       "quote",
-      settings.protocol,
+      protocol,
       quoter,
       settings.fee,
       router,
       from.address,
       to?.address,
       input,
-      settings.sell,
-      settings.buy,
       settings.slip,
     ],
     enabled: !!provider && !!router && !!to && amount > 0n && input === settled,
@@ -387,15 +329,7 @@ function Exchange() {
           )
         : {
             fees: [] as number[],
-            ...(await getQuote(
-              provider!,
-              router,
-              from,
-              to!,
-              amount,
-              bps(settings.sell),
-              bps(settings.buy),
-            )),
+            ...(await getQuote(provider!, router, from, to!, amount)),
           };
       return { ...q, min: deduct(q.out, bps(settings.slip)) };
     },
@@ -430,7 +364,7 @@ function Exchange() {
             q.path,
             q.fees,
             q.min,
-            recipient,
+            account,
             block.timestamp + Number(settings.minutes) * 60,
           )
         : swapRequest(
@@ -440,7 +374,7 @@ function Exchange() {
             amount,
             q.path,
             q.min,
-            recipient,
+            account,
             block.timestamp + Number(settings.minutes) * 60,
           );
   }
@@ -452,7 +386,7 @@ function Exchange() {
       from.address,
       to?.address,
       input,
-      recipient,
+      account,
       q?.min.toString(),
       q?.path,
       q?.fees,
@@ -503,7 +437,6 @@ function Exchange() {
       }
       setTo(token);
     }
-    setSettings({ ...settings, sell: "0", buy: "0" });
     change("");
     show(null);
     notify("");
@@ -558,7 +491,7 @@ function Exchange() {
                 ? "授权未提交"
                 : v3
                   ? "兑换未提交，请核对费率、滑点、余额及 SwapRouter02 地址"
-                  : "兑换未提交，请核对税率、滑点、余额及 Router 兼容性") +
+                  : "兑换未提交，请核对滑点、余额及 Router 兼容性") +
               " · " +
               (isError(e, "CALL_EXCEPTION")
                 ? e.reason || e.shortMessage
@@ -676,18 +609,39 @@ function Exchange() {
         <fieldset disabled={busy}>
           <div className="sw-row sw-head">
             <h1>兑换</h1>
-            <div className="sw-pair">
-              <button className="cb-button" onClick={options}>
-                {routerName} ⌄
-              </button>
-              <button
-                className="cb-button"
-                aria-label="兑换设置"
-                onClick={options}
-              >
-                <ToolIcon name="settings" />
-              </button>
+            <div className="sw-protocol">
+              {["V2", "V3"].map((version) => (
+                <button
+                  key={version}
+                  aria-pressed={version === protocol}
+                  onClick={() => setProtocol(version)}
+                >
+                  {version}
+                </button>
+              ))}
             </div>
+            <button
+              className="cb-button"
+              aria-label="兑换设置"
+              onClick={options}
+            >
+              <ToolIcon name="settings" />
+            </button>
+          </div>
+          <div className="sw-addresses">
+            {addressInput(
+              routerKey,
+              v3 ? "SwapRouter02" : v2Preset || "V2 Router",
+              preset,
+            )}
+            {v3 && addressInput("quoter", "QuoterV2", network?.quoter || "")}
+            {configError ? (
+              <p className="sw-warn">{configError}</p>
+            ) : (
+              custom[routerKey] && (
+                <p className="sw-warn">自定义 Router，授权前请核实合约地址。</p>
+              )
+            )}
           </div>
           <div className="sw-boxes">
             {panel("from", from, balance)}
@@ -720,7 +674,7 @@ function Exchange() {
             </div>
           )}
           {details}
-          {v3 ? (
+          {v3 && (
             <>
               <div className="sw-row sw-line">
                 <small>流动池费率</small>
@@ -736,13 +690,6 @@ function Exchange() {
               </div>
               <p>转账扣税或燃烧币请使用 V2。</p>
             </>
-          ) : (
-            <div className="sw-row sw-line">
-              <small>卖出税 / 买入税</small>
-              <button onClick={options}>
-                {settings.sell}% / {settings.buy}%
-              </button>
-            </div>
           )}
           <div className="sw-row sw-line">
             <small>滑点容忍度</small>
@@ -758,23 +705,16 @@ function Exchange() {
             className="sw-primary"
             disabled={
               !!account &&
-              !!router &&
-              (!!problem || quote.isFetching || funds.isFetching)
+              (!router || !!problem || quote.isFetching || funds.isFetching)
             }
-            onClick={() =>
-              !account
-                ? openWalletModal()
-                : !router
-                  ? options()
-                  : show("preview")
-            }
+            onClick={() => (!account ? openWalletModal() : show("preview"))}
           >
             {busy
               ? "处理中…"
               : !account
                 ? "连接钱包"
                 : !router
-                  ? "设置 Router"
+                  ? configError
                   : problem || (approve ? "预览授权" : "预览兑换")}
           </button>
         </fieldset>
@@ -823,10 +763,7 @@ function Exchange() {
               setSettings(s);
               close();
             }}
-            preset={v2Preset}
-            chain={chain}
-            from={from}
-            to={to}
+            v3={v3}
           />
         </Modal>
       )}
@@ -858,7 +795,6 @@ function Exchange() {
                 {to?.address}
               </p>
               {details}
-              <p>收款地址 · {recipient}</p>
               <p>
                 有效期 {settings.minutes} 分钟 · 滑点 {settings.slip}%
               </p>
@@ -866,8 +802,7 @@ function Exchange() {
                 <p>V3 流动池费率 · {q?.fees.map(feeLabel).join(" → ")}</p>
               ) : (
                 <p>
-                  已按卖出税 {settings.sell}%、买入税 {settings.buy}%
-                  估算。燃烧币请核实税率。
+                  V2 报价未扣除代币转账费用，实际到账低于最低数量时交易会失败。
                 </p>
               )}
             </>

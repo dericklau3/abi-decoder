@@ -61,8 +61,6 @@ export async function getQuote(
   from: Token,
   to: Token,
   amount: bigint,
-  sell: bigint,
-  buy: bigint,
 ) {
   const contract = new Contract(address(router), routerABI, provider);
   const wrapped: string = await contract.WETH();
@@ -72,24 +70,22 @@ export async function getQuote(
     throw Error("请选择不同的币种，暂不支持原生币与其包装币互换");
   const paths = [[start, end]];
   if (start !== wrapped && end !== wrapped) paths.push([start, wrapped, end]);
-  // V2 报价只考虑池子收到的输入，输出币的转账税在最后一跳扣除。
-  const net = deduct(amount, sell);
   const results = await Promise.allSettled(
     paths.map(async (path) => {
-      const amounts: bigint[] = await contract.getAmountsOut(net, path);
-      return { path, out: deduct(amounts[path.length - 1], buy) };
+      const amounts: bigint[] = await contract.getAmountsOut(amount, path);
+      return { path, out: amounts[path.length - 1] };
     }),
   );
   const quotes = results.flatMap((r) =>
-    r.status === "fulfilled" ? [r.value] : [],
+    r.status === "fulfilled" && r.value.out > 0n ? [r.value] : [],
   );
   if (!quotes.length)
     throw Error(
       "无法报价，请检查流动性、数量和网络。已尝试直连及可用的包装币路径。",
     );
   const best = quotes.reduce((a, b) => (a.out >= b.out ? a : b));
-  // 对比同一路径的小额报价，排除代币税和固定比例交易费。
-  const sample = net / 1000n;
+  // 对比同一路径的小额报价，排除固定比例交易费。
+  const sample = amount / 1000n;
   let impact: number | undefined;
   if (sample > 0n) {
     const reference: bigint[] | undefined = await contract
@@ -97,10 +93,10 @@ export async function getQuote(
       .catch(() => undefined);
     const smallOut = reference?.[best.path.length - 1];
     if (smallOut && smallOut >= 10000n) {
-      const expected = smallOut * net * (10000n - buy);
+      const expected = smallOut * amount;
       impact = Math.max(
         0,
-        Number(10000n - (best.out * sample * 100000000n) / expected) / 100,
+        Number(10000n - (best.out * sample * 10000n) / expected) / 100,
       );
     }
   }

@@ -8,8 +8,8 @@ const b = { ...a, address: "0x" + "22".repeat(20) };
 const router = "0x" + "33".repeat(20);
 const recipient = "0x" + "44".repeat(20);
 
-test("税率和滑点分步向下取整，禁止零保护", () => {
-  expect(deduct(deduct(10000n, bps("3.25")), bps("0.5"))).toBe(9626n);
+test("按滑点向下取整，禁止零保护", () => {
+  expect(deduct(9999n, bps("0.5"))).toBe(9949n);
   expect(() => deduct(1n, 1n)).toThrow();
   for (const s of ["-1", "100", "0.001", ""]) expect(() => bps(s)).toThrow();
   expect(() => address(ZeroAddress)).toThrow();
@@ -22,7 +22,7 @@ for (const [from, to, method] of [
   [a, native, "TokensForETH"],
   [a, b, "TokensForTokens"],
 ] as const) {
-  test(method + " 使用扣税兼容方法并保留原始支付数量和税后下限", () => {
+  test(method + " 使用扣税兼容方法并保留原始支付数量和滑点下限", () => {
     const path = [a.address, b.address];
     const request = swapRequest(
       router,

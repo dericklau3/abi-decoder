@@ -240,9 +240,10 @@
   background: #f1f5f2;
   padding: 4px;
   border-radius: 12px;
-  margin: 18px 0 12px;
+  margin-left: auto;
 }
 .sw-protocol button {
+  min-width: 54px;
   flex: 1;
   padding: 8px;
   color: #617066;
@@ -263,4 +264,41 @@
   margin: 7px 0;
   font-size: 14px;
   color: var(--foreground);
+}
+
+.sw-addresses {
+  margin: 0 0 14px;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.sw-address {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 12px;
+  color: #52665a;
+}
+.sw-address:focus-within {
+  border-color: #76b89a;
+}
+.sw-address input {
+  font-family: monospace;
+  flex: 1;
+  width: 0;
+  text-overflow: ellipsis;
+  color: var(--foreground);
+}
+.sw-address input:focus {
+  outline: 0;
+  box-shadow: none;
+}
+.sw-address button {
+  color: var(--accent);
+}
+.sw-addresses p {
+  margin: 0 4px;
 }
