@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Contract, formatUnits, parseUnits, isAddress, isError } from "ethers";
-import { useQuery } from "@tanstack/react-query";
+import { Contract, formatUnits, parseUnits, isError } from "ethers";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { useWallet } from "../components/wallet/WalletProvider";
 import { COMMON_ERC20_TOKENS_BY_CHAIN } from "../components/contract-interaction-utils";
 import ToolIcon from "../components/ToolIcon";
@@ -21,16 +21,12 @@ import {
   getV3Quote,
   readWrapped,
   tiers,
-  v3Networks,
   v3Request,
 } from "./v3";
 import "./swap.css";
-const routers: Record<number, string> = {
-  1: "0x7a250d5630B4cF539739dF2C5dAcb4c659F2488D",
-  11155111: "0xeE567Fe1712Faf6149d80dA1E6934E354124CfE3",
-  97: "0xD99D1c33F9fC3444f8101754aBC46c52416550D1",
-  56: "0x10ed43c718714eb63d5aa57b78b54704e256024e",
-};
+import { RouterSettings, presets } from "./RouterSettings";
+import { valid, loadChoice, savedTokens, selectedPreset } from "./preferences";
+
 const short = (s: string) => s.slice(0, 6) + "…" + s.slice(-4);
 function display(n: bigint, t: Token) {
   return formatUnits(n, t.decimals).replace(/\.0$/, "");
@@ -203,18 +199,123 @@ function Options({
     </>
   );
 }
-function valid(s: string) {
-  return /^0x[0-9a-f]{40}$/i.test(s) && isAddress(s) && !/^0x0{40}$/.test(s);
+function TokenRow({ token, current, other, disabled, add, choose }: {
+  token: Token;
+  current?: Token;
+  other?: Token;
+  disabled: boolean;
+  add: boolean;
+  choose: () => void;
+}) {
+  const { provider, account, chainId } = useWallet();
+  const balance = useQuery({
+    queryKey: ["swap", chainId, account, "balance", token.address],
+    enabled: !!provider && !!account,
+    retry: false,
+    refetchInterval: 20000,
+    queryFn: async (): Promise<bigint> => token.address
+      ? new Contract(token.address, erc20, provider!).balanceOf(account)
+      : provider!.getBalance(account),
+  });
+  const amount = balance.isError ? "读取失败" :
+    balance.data !== undefined ? display(balance.data, token) : provider ? "读取中…" : "—";
+  const active = current?.address.toLowerCase() === token.address.toLowerCase();
+  const swap = other?.address.toLowerCase() === token.address.toLowerCase();
+  const row = (
+    <>
+      <span className="sw-pair">
+        <Coin token={token} />
+        {active ? <em>✓ 当前</em> : swap && !disabled ? <em>对调</em> : null}
+      </span>
+      <span title={amount}>{add || balance.data === undefined || balance.isError
+        ? amount : compact(amount)}</span>
+      <small title={token.address}>{!token.address ? "原生币" : add ? token.address : short(token.address)}</small>
+    </>
+  );
+  return add ? (
+    <div className="sw-import">
+      <div className="sw-token">{row}</div>
+      <p className="sw-warn">请核对合约地址，同名代币可能来自不同合约。</p>
+      <button className="sw-primary" onClick={choose}>添加并选择</button>
+    </div>
+  ) : (
+    <button className="sw-token" disabled={disabled} onClick={choose} aria-pressed={active}>
+      {row}
+    </button>
+  );
 }
 
-function loadRouter(prefix: string, version: "V2" | "V3") {
-  if (!prefix) return "";
-  try {
-    const saved = localStorage.getItem(prefix + version);
-    return saved && valid(saved) ? saved : "";
-  } catch {
-    return "";
+function TokenPicker({ selectWallet, builtins, side, from, to, select }: {
+  selectWallet: () => void;
+  builtins: Token[];
+  side: "from" | "to";
+  from: Token;
+  to?: Token;
+  select: (token: Token, warning: string) => void;
+}) {
+  const { chainId, account, provider, networkName } = useWallet();
+  const key = chainId === null ? "" : "abi-decoder:tokens:" + chainId;
+  const [stored] = useState(() => savedTokens(key));
+  const [search, searchFor] = useState("");
+  const term = search.toLowerCase();
+  const exact = valid(search);
+  const invalid = /^0x.{40}$/i.test(search) && !exact;
+  const known = new Set(builtins.map(t => t.address.toLowerCase()));
+  const add = exact && !known.has(term) && !stored.includes(term);
+  const addresses = exact ? [term] : stored.filter(a => !known.has(a));
+  const metadata = useQueries({
+    queries: addresses.map(a => ({
+      queryKey: ["swap", chainId, "token", a],
+      enabled: !!provider,
+      queryFn: (): Promise<Token> => readToken(provider!, a),
+      retry: false,
+      staleTime: 60000,
+    })),
+  });
+  const loaded: Token[] = metadata.flatMap(result => result.data ? [result.data] : []);
+  const filtered = invalid ? [] : [...loaded, ...(exact ? [] : builtins)].filter(t =>
+    t.symbol.toLowerCase().includes(term) || t.address.toLowerCase().includes(term),
+  );
+  const failed = metadata.some(result => result.isError);
+  const loading = metadata.some(result => result.isFetching);
+  function choose(token: Token) {
+    let warning = "";
+    if (add && key) {
+      try {
+        const list = savedTokens(key).filter(a => a !== term);
+        localStorage.setItem(key, JSON.stringify([term, ...list]));
+      } catch {
+        warning = "已选择代币，但浏览器未能保存地址。";
+      }
+    }
+    select(token, warning);
   }
+  return (
+    <>
+      <p>{networkName || "请先连接钱包"}</p>
+      <input type="search" autoFocus autoComplete="off" spellCheck={false}
+        placeholder="搜索代币符号或粘贴合约地址"
+        value={search} onChange={e => searchFor(e.target.value.trim())} />
+      {!account && <button className="sw-percent" onClick={selectWallet}>连接钱包</button>}
+      <div className="sw-row sw-caption"><small>代币</small><small>余额</small></div>
+      {filtered.map(t => (
+        <TokenRow key={t.address} token={t} add={add}
+          current={side === "from" ? from : to} other={side === "from" ? to : from}
+          disabled={!to && side === "to" && t.address.toLowerCase() === from.address.toLowerCase()}
+          choose={() => choose(t)} />
+      ))}
+      {invalid ? <p>请检查代币合约地址及大小写校验。</p> :
+        exact && !provider ? <p>请连接当前网络的钱包以查询代币。</p> :
+        loading ? <p>正在读取代币信息…</p> :
+        failed ? <p>部分代币读取失败，请核对网络与地址。{" "}
+          <button className="sw-percent" onClick={() => metadata.forEach(r => {
+            if (r.isError) void r.refetch();
+          })}>重试</button></p> :
+        !filtered.length && <p>{/^0x[0-9a-f]{0,39}$/.test(term)
+          ? "请补全合约地址（" + (term.length - 2) + "/40）"
+          : "未找到代币，请检查地址及大小写校验"}</p>}
+    </>
+  );
 }
 
 export default function Swap() {
@@ -233,11 +334,6 @@ function Exchange({ routerPrefix }: { routerPrefix: string }) {
     openWalletModal,
   } = useWallet();
   const chain = chainId ?? 1;
-  const v2Preset = routers[chain]
-    ? chain === 56 || chain === 97
-      ? "PancakeSwap V2"
-      : "Uniswap V2"
-    : "";
   const native = {
     address: "",
     symbol: chainId ? nativeCurrencySymbol : "ETH",
@@ -253,79 +349,28 @@ function Exchange({ routerPrefix }: { routerPrefix: string }) {
           },
         ]
       : (COMMON_ERC20_TOKENS_BY_CHAIN[chain] ?? []);
-  const [tokens, setTokens] = useState<Token[]>([native, ...common]);
+  const [temporary, remember] = useState<Token[]>([]);
   const [from, setFrom] = useState<Token>(native);
   const [to, setTo] = useState<Token | undefined>(common[0]);
   const [input, change] = useState("");
   const [settings, setSettings] = useState(defaults);
   const [protocol, setProtocol] = useState(
-    !v2Preset && v3Networks[chain] ? "V3" : "V2",
+    !presets(chain, "V2").length && presets(chain, "V3").length ? "V3" : "V2",
   );
   const v3 = protocol === "V3";
-  const [custom, setCustom] = useState(() => ({
-    V2: loadRouter(routerPrefix, "V2"),
-    V3: loadRouter(routerPrefix, "V3"),
+  const [choices, setChoices] = useState(() => ({
+    V2: loadChoice(routerPrefix && routerPrefix + "V2"),
+    V3: loadChoice(routerPrefix && routerPrefix + "V3"),
   }));
-
-  function updateRouter(key: keyof typeof custom, value: string) {
-    setCustom({ ...custom, [key]: value });
-    if (!routerPrefix) return;
-    try {
-      if (!value) localStorage.removeItem(routerPrefix + key);
-      else if (valid(value)) localStorage.setItem(routerPrefix + key, value);
-    } catch {
-      // 浏览器禁用存储时仍可在当前页面使用自定义地址。
-    }
-  }
-
-  const [modal, show] = useState<"from" | "to" | "options" | "preview" | null>(
-    null,
-  );
-  const [search, searchFor] = useState("");
+  const [modal, show] = useState<"from" | "to" | "options" | "preview" | "router" | null>(null);
   const [busy, lock] = useState(false);
   const [message, notify] = useState("");
   const [hash, setHash] = useState("");
-  const network = v3Networks[chain];
   const routerKey = v3 ? "V3" : "V2";
-  const preset = (v3 ? network?.router : routers[chain]) || "";
-  const routerInput = custom[routerKey] || preset;
-  const configError = !valid(routerInput) ? "请输入有效的 Router 地址" : "";
-  const router = configError ? "" : routerInput;
-  function addressInput(
-    key: keyof typeof custom,
-    label: string,
-    fallback: string,
-  ) {
-    return (
-      <div className="sw-address">
-        <span>{networkName ? `${networkName} · ${label}` : label}</span>
-        {fallback && (
-          <div className="sw-default-router">
-            <span>{custom[key] ? "默认地址" : "使用默认地址"}</span>
-            <code>{fallback}</code>
-          </div>
-        )}
-        <input
-          autoComplete="off"
-          spellCheck={false}
-          aria-label={`自定义 ${key} Router 地址`}
-          value={custom[key]}
-          placeholder={fallback ? "自定义 Router 地址（留空使用默认）" : "请输入 Router 地址"}
-          title={custom[key] || undefined}
-          aria-invalid={!!custom[key] && !valid(custom[key])}
-          onChange={(e) => updateRouter(key, e.target.value.trim())}
-        />
-        {custom[key] && (
-          <button
-            type="button"
-            onClick={() => updateRouter(key, "")}
-          >
-            {fallback ? "恢复默认" : "清空"}
-          </button>
-        )}
-      </div>
-    );
-  }
+  const list = presets(chain, routerKey);
+  const choice = choices[routerKey];
+  const preset = selectedPreset(list, choice);
+  const router = choice.custom ? choice.address : preset?.address ?? "";
   const amount = parseAmount(input, from);
   const [settled, settle] = useState("");
   useEffect(() => {
@@ -338,22 +383,6 @@ function Exchange({ routerPrefix }: { routerPrefix: string }) {
     refetchOnWindowFocus: false,
     refetchInterval: busy || modal === "preview" ? (false as const) : 20000,
   };
-  const tokenQuery = useQuery({
-    queryKey: [...base, "token", search],
-    enabled: !!provider && isAddress(search) && !!modal,
-    retry: false,
-    queryFn: () => readToken(provider!, search),
-  });
-  const filtered = tokens.filter(
-    (t) =>
-      t.symbol.toLowerCase().includes(search.toLowerCase()) ||
-      t.address.toLowerCase() === search.toLowerCase(),
-  );
-  if (
-    tokenQuery.data &&
-    !tokens.some((t) => t.address === tokenQuery.data.address)
-  )
-    filtered.push(tokenQuery.data);
   const funds = useQuery({
     ...query,
     queryKey: [...base, "funds", from.address, to?.address, router],
@@ -390,7 +419,7 @@ function Exchange({ routerPrefix }: { routerPrefix: string }) {
     v3 &&
     !!to &&
     !!wrapped.data &&
-    (from.address || wrapped.data) === (to.address || wrapped.data);
+    (from.address || wrapped.data).toLowerCase() === (to.address || wrapped.data).toLowerCase();
   const canSimulate =
     !v3 ||
     (!!wrapped.data &&
@@ -544,13 +573,11 @@ function Exchange({ routerPrefix }: { routerPrefix: string }) {
                       : "报价中…"
                     : "";
   function select(side: "from" | "to", token: Token) {
-    if (!tokens.some((t) => t.address === token.address))
-      setTokens([...tokens, token]);
     if (side === "from") {
-      if (token.address === to?.address) setTo(from);
+      if (token.address.toLowerCase() === to?.address.toLowerCase()) setTo(from);
       setFrom(token);
     } else {
-      if (token.address === from.address) {
+      if (token.address.toLowerCase() === from.address.toLowerCase()) {
         if (!to) return;
         setFrom(to);
       }
@@ -675,7 +702,6 @@ function Exchange({ routerPrefix }: { routerPrefix: string }) {
           <button
             className="sw-coin"
             onClick={() => {
-              searchFor("");
               show(side);
             }}
           >
@@ -750,20 +776,14 @@ function Exchange({ routerPrefix }: { routerPrefix: string }) {
               <ToolIcon name="settings" />
             </button>
           </div>
-          <div className="sw-addresses">
-            {addressInput(
-              routerKey,
-              v3 ? "V3 SwapRouter02" : v2Preset || "V2 Router",
-              preset,
-            )}
-            {configError ? (
-              <p className="sw-warn">{configError}</p>
-            ) : (
-              custom[routerKey] && (
-                <p className="sw-warn">自定义 Router，授权前请核实合约地址。</p>
-              )
-            )}
-          </div>
+          <button className="sw-row sw-router" aria-haspopup="dialog"
+            title={router} onClick={() => show("router")}>
+            <ToolIcon name="exchange" /> Router
+            <span className="sw-percent">{!router ? "未设置" : choice.custom ? "自定义" : "默认"}</span>
+            <code>{router ? short(router) : "选择地址"}</code>
+            <span aria-hidden="true">›</span>
+          </button>
+          {choice.custom && router && <p className="sw-warn">自定义 Router，授权前请核实合约地址。</p>}
           <div className="sw-boxes">
             {panel("from", from, balance)}
             {panel("to", to, funds.data?.receive)}
@@ -831,16 +851,16 @@ function Exchange({ routerPrefix }: { routerPrefix: string }) {
             className="sw-primary"
             disabled={
               !!account &&
-              (!router || !!problem || quote.isFetching || funds.isFetching)
+              !!router && (!!problem || quote.isFetching || funds.isFetching)
             }
-            onClick={() => (!account ? openWalletModal() : show("preview"))}
+            onClick={() => (!account ? openWalletModal() : !router ? show("router") : show("preview"))}
           >
             {busy
               ? "处理中…"
               : !account
                 ? "连接钱包"
                 : !router
-                  ? configError
+                  ? "请设置 Router 地址"
                   : problem || (approve ? "预览授权" : "预览兑换")}
           </button>
         </fieldset>
@@ -849,36 +869,34 @@ function Exchange({ routerPrefix }: { routerPrefix: string }) {
           {hash && <code>{hash}</code>}
         </div>
       </article>
+      {modal === "router" && (
+        <Modal title="Router 设置" close={close}>
+          <p>{networkName || "Ethereum"} · {routerKey}</p>
+          <RouterSettings list={list} value={choice} close={close} save={next => {
+            setChoices({ ...choices, [routerKey]: next });
+            notify("");
+            setHash("");
+            if (routerPrefix) {
+              try {
+                localStorage.setItem(routerPrefix + routerKey, JSON.stringify(next));
+              } catch {
+                notify("已应用 Router，但浏览器未能保存设置。");
+              }
+            }
+            close();
+          }} />
+        </Modal>
+      )}
       {(modal === "to" || modal === "from") && (
-        <Modal title="选择代币" close={close}>
-          <input
-            autoFocus
-            placeholder="搜索名称或粘贴代币合约地址"
-            value={search}
-            onChange={(e) => searchFor(e.target.value.trim())}
-          />
-          {filtered.map((t) => (
-            <button
-              className="sw-option"
-              key={t.address}
-              disabled={!to && modal === "to" && t.address === from.address}
-              onClick={() => select(modal, t)}
-            >
-              <Coin token={t} />
-              <small>{t.address || "原生币"}</small>
-            </button>
-          ))}
-          {!filtered.length && (
-            <p>
-              {!provider
-                ? "请先连接钱包以查询代币"
-                : tokenQuery.isFetching
-                  ? "读取中…"
-                  : tokenQuery.isError
-                    ? "无法读取代币，请核对网络与地址"
-                    : "未找到，请粘贴完整代币地址"}
-            </p>
-          )}
+        <Modal title={modal === "from" ? "选择支付代币" : "选择接收代币"} close={close}>
+          <TokenPicker selectWallet={() => { close(); openWalletModal(); }} builtins={[native, ...common, ...temporary]} from={from} to={to}
+            side={modal} select={(token, warning) => {
+              select(modal, token);
+              if (warning) {
+                remember([...temporary, token]);
+                notify(warning);
+              }
+            }} />
         </Modal>
       )}
       {modal === "options" && (
@@ -945,3 +963,4 @@ function Exchange({ routerPrefix }: { routerPrefix: string }) {
     </div>
   );
 }
+

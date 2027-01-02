@@ -30,8 +30,7 @@
 }
 .sw-row,
 .sw-pair,
-.sw-coin,
-.sw-option {
+.sw-coin {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -200,19 +199,6 @@
   font-size: 13px;
   color: #53665a;
 }
-.sw-option {
-  width: 100%;
-  padding: 13px 5px;
-  text-align: left;
-  flex-wrap: wrap;
-}
-.sw-option:hover {
-  background: #f4f8f5;
-}
-.sw-option small {
-  width: 100%;
-  font-size: 12px;
-}
 .sw-card .sw-warn,
 .swap-modal .sw-warn {
   color: #994e11;
@@ -266,54 +252,99 @@
   color: var(--foreground);
 }
 
-.sw-addresses {
-  margin: 0 0 14px;
-  display: grid;
-  gap: 8px;
-  grid-template-columns: minmax(0, 1fr);
-}
-.sw-address {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
+.sw-router, .sw-pick, .sw-mode {
+  width: 100%;
   border: 1px solid var(--line);
-  border-radius: 12px;
-  font-size: 12px;
-  color: #52665a;
+  border-radius: 13px;
+  padding: 13px;
+  font-size: 14px;
 }
-.sw-address:focus-within {
-  border-color: #76b89a;
+.sw-router {
+  margin-bottom: 12px;
+  font-weight: 550;
 }
-.sw-default-router {
-  grid-column: 1 / -1;
+.sw-router code {
+  margin-left: auto;
+  font: 13px monospace;
+}
+.sw-router:hover, .sw-mode[data-active="true"], .sw-pick[aria-expanded="true"] {
+  border-color: #58aa8c;
+  background: #f4fbf7;
+}
+.sw-router + .sw-warn { margin: 0 0 12px; }
+.sw-mode { margin-top: 12px; }
+.sw-mode label {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  color: var(--accent);
-}
-.sw-default-router code {
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  font-size: 15px;
   color: var(--foreground);
-  overflow-wrap: anywhere;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sw-mode label small { margin-left: auto; font-weight: 400; }
+.sw-mode input[type="radio"] {
+  appearance: auto;
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+}
+.sw-mode code {
+  display: block;
+  font-size: 12px;
+  margin-top: 9px;
   user-select: all;
 }
-.sw-address input {
-  font-family: monospace;
-  grid-column: 1 / -1;
-  min-width: 0;
+.sw-pick { margin-top: 12px; background: white; }
+.sw-menu {
+  background: white;
+  border: 1px solid var(--line);
+  padding: 6px;
+  margin-top: 6px;
+  border-radius: 12px;
+}
+.sw-menu input { margin-top: 0; }
+.sw-menu > div { max-height: 160px; overflow-y: auto; }
+.sw-menu button, .sw-token {
+  display: block;
   width: 100%;
-  text-overflow: ellipsis;
-  color: var(--foreground);
+  padding: 10px;
+  border-radius: 10px;
+  text-align: left;
 }
-.sw-address input:focus {
-  outline: 0;
-  box-shadow: none;
+.sw-menu small { display: block; font: 12px monospace; }
+.sw-menu button:hover, button.sw-token:hover { background: #f4f7f5; }
+.sw-menu button[aria-pressed="true"], .sw-token[aria-pressed="true"] { background: #eaf6f0; }
+.sw-actions {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 10px;
+  margin-top: 20px;
 }
-.sw-address button {
-  grid-area: 1 / 2;
-  color: var(--accent);
+.sw-actions button { margin: 0; border-radius: 14px; }
+.sw-actions button:first-child { background: #eff4f1; }
+.sw-token {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  gap: 4px 10px;
+  align-items: center;
+  font-size: 14px;
 }
-.sw-addresses p {
-  margin: 0 4px;
+.sw-token .sw-pair { min-width: 0; font-weight: 600; }
+.sw-token em { font: 12px system-ui; color: var(--accent); flex: none; }
+.sw-token > span:nth-child(2) { text-align: right; font-variant-numeric: tabular-nums; }
+.sw-token small { grid-column: 1/-1; padding-left: 36px; font: 12px monospace; }
+.sw-caption { margin: 8px 10px; }
+.sw-import { background: #f4faf7; padding: 12px; border-radius: 14px; }
+.sw-import .sw-token { padding: 0; grid-template-columns: 1fr 1fr; }
+.sw-import small { padding: 0; user-select: all; }
+.sw-avatar[data-coin="tBNB"] { background: #dfab19; }
+.swap-modal { overflow-y: auto; }
+@media (max-width: 420px) {
+  .swap-modal { padding: 15px; }
+  .sw-router { padding: 10px 8px; gap: 5px; }
+  .sw-router code { font-size: 12px; }
 }
