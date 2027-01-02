@@ -297,15 +297,21 @@ function Exchange({ routerPrefix }: { routerPrefix: string }) {
     fallback: string,
   ) {
     return (
-      <label className="sw-address">
+      <div className="sw-address">
         <span>{networkName ? `${networkName} · ${label}` : label}</span>
+        {fallback && (
+          <div className="sw-default-router">
+            <span>{custom[key] ? "默认地址" : "使用默认地址"}</span>
+            <code>{fallback}</code>
+          </div>
+        )}
         <input
           autoComplete="off"
           spellCheck={false}
-          value={custom[key] || fallback}
-          placeholder="请输入合约地址"
-          onFocus={(e) => e.currentTarget.select()}
-          title={custom[key] || fallback}
+          aria-label={`自定义 ${key} Router 地址`}
+          value={custom[key]}
+          placeholder={fallback ? "自定义 Router 地址（留空使用默认）" : "请输入 Router 地址"}
+          title={custom[key] || undefined}
           aria-invalid={!!custom[key] && !valid(custom[key])}
           onChange={(e) => updateRouter(key, e.target.value.trim())}
         />
@@ -317,7 +323,7 @@ function Exchange({ routerPrefix }: { routerPrefix: string }) {
             {fallback ? "恢复默认" : "清空"}
           </button>
         )}
-      </label>
+      </div>
     );
   }
   const amount = parseAmount(input, from);
