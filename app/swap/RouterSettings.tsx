@@ -18,7 +18,7 @@ export function presets(chain: number, version: Version, networkName = ""): Pres
   const address = version === "V2" ? v2[chain] : v3Networks[chain]?.router;
   const network = chain === 97 ? "bsctest" : networkName;
   const name = chain === 97
-    ? version === "V3" ? "pancake v3 SwapRouter02" : "pancake v2"
+    ? version === "V3" ? "pancake v3" : "pancake v2"
     : version === "V3" ? "V3 SwapRouter02" : chain === 56 ? "PancakeSwap V2" : "Uniswap V2";
   return [
     ...(address ? [{ name, address }] : []),
