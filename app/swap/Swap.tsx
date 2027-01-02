@@ -370,7 +370,7 @@ function Exchange({ routerPrefix }: { routerPrefix: string }) {
   const busy = sending || check?.kind === "waiting";
   const [message, notify] = useState("");
   const routerKey = v3 ? "V3" : "V2";
-  const list = presets(chain, routerKey);
+  const list = presets(chain, routerKey, networkName || "Ethereum");
   const choice = choices[routerKey];
   const preset = selectedPreset(list, choice);
   const router = choice.custom ? choice.address : preset?.address ?? "";
@@ -867,7 +867,6 @@ function Exchange({ routerPrefix }: { routerPrefix: string }) {
       </article>
       {modal === "router" && (
         <Modal title="Router 设置" close={close}>
-          <p>{networkName || "Ethereum"} · {routerKey}</p>
           <RouterSettings list={list} value={choice} close={close} save={next => {
             setChoices({ ...choices, [routerKey]: next });
             notify("");

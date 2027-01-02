@@ -14,14 +14,17 @@ const additional: Record<number, Partial<Record<Version, Preset[]>>> = {
   97: { V2: [], V3: [] },
 };
 
-export function presets(chain: number, version: Version): Preset[] {
+export function presets(chain: number, version: Version, networkName = ""): Preset[] {
   const address = version === "V2" ? v2[chain] : v3Networks[chain]?.router;
-  const name = version === "V3" ? "SwapRouter02" :
-    chain === 56 || chain === 97 ? "PancakeSwap V2" : "Uniswap V2";
+  const network = chain === 97 ? "bsctest" : networkName;
+  const name = chain === 97
+    ? version === "V3" ? "pancake v3 SwapRouter02" : "pancake v2"
+    : version === "V3" ? "V3 SwapRouter02" : chain === 56 ? "PancakeSwap V2" : "Uniswap V2";
   return [
     ...(address ? [{ name, address }] : []),
     ...(additional[chain]?.[version] ?? []),
-  ].filter(item => valid(item.address));
+  ].filter(item => valid(item.address))
+    .map(item => ({ ...item, name: `${network} ${item.name}`.trim() }));
 }
 
 export function RouterSettings({ list, value, save, close }: {
