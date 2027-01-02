@@ -4,6 +4,7 @@ import { Contract, formatUnits, parseUnits, isError } from "ethers";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useWallet } from "../components/wallet/WalletProvider";
 import { COMMON_ERC20_TOKENS_BY_CHAIN } from "../components/contract-interaction-utils";
+import { TransactionStatus, useTransactionChecks } from "../components/TransactionStatus";
 import ToolIcon from "../components/ToolIcon";
 import {
   address,
@@ -363,9 +364,11 @@ function Exchange({ routerPrefix }: { routerPrefix: string }) {
     V3: loadChoice(routerPrefix && routerPrefix + "V3"),
   }));
   const [modal, show] = useState<"from" | "to" | "options" | "preview" | "router" | null>(null);
-  const [busy, lock] = useState(false);
+  const { checks, track, clear } = useTransactionChecks();
+  const check = checks.swap;
+  const [sending, lock] = useState(false);
+  const busy = sending || check?.kind === "waiting";
   const [message, notify] = useState("");
-  const [hash, setHash] = useState("");
   const routerKey = v3 ? "V3" : "V2";
   const list = presets(chain, routerKey);
   const choice = choices[routerKey];
@@ -586,15 +589,14 @@ function Exchange({ routerPrefix }: { routerPrefix: string }) {
     change("");
     show(null);
     notify("");
-    setHash("");
+    clear("swap");
   }
   async function submit() {
     if ((!q && !needsApproval) || !provider || !to || busy || problem) return;
     lock(true);
     show(null);
     notify("正在模拟交易…");
-    setHash("");
-    let sent = false;
+    clear("swap");
     try {
       const signer = await provider.getSigner(account);
       const request = await prepareRequest();
@@ -613,41 +615,34 @@ function Exchange({ routerPrefix }: { routerPrefix: string }) {
         throw Error("钱包已切换");
       notify("请在钱包中确认");
       const tx = await signer.sendTransaction({ ...request, chainId: chain });
-      sent = true;
-      setHash(tx.hash);
-      notify("等待链上确认…");
-      const receipt = await tx.wait();
-      if (!receipt?.status) throw Error("交易失败");
-      if (!approve) change("");
-      notify(
-        reset
-          ? "已清零，请继续授权"
-          : approve
-            ? "授权已确认，请核对报价后兑换"
-            : "兑换已确认",
+      notify("");
+      const label = reset ? "授权清零" : approve ? "授权" : "兑换";
+      await track(
+        "swap", tx, label,
+        reset ? "授权清零成功，请继续授权" :
+          approve ? "授权成功，请核对报价后兑换" : "兑换成功",
+        () => {
+          if (!approve) change(current => current === input ? "" : current);
+          void funds.refetch();
+          if (approve && !v3) void quote.refetch();
+        },
       );
-      await Promise.all([
-        funds.refetch(),
-        approve && !v3 ? quote.refetch() : null,
-      ]);
     } catch (e) {
       notify(
         isError(e, "ACTION_REJECTED")
           ? "已取消签名"
-          : sent
-            ? "请通过交易哈希核实链上状态"
-            : (approve
-                ? "授权未提交"
-                : v3
-                  ? "兑换未提交，请核对费率、滑点、余额及 SwapRouter02 地址"
-                  : "兑换未提交，请核对滑点、余额及 Router 兼容性") +
-              " · " +
-              (isError(e, "CALL_EXCEPTION")
-                ? e.reason || e.shortMessage
-                : e instanceof Error
-                  ? e.message
-                  : "请求失败"
-              ).slice(0, 180),
+          : (approve
+              ? "授权未提交"
+              : v3
+                ? "兑换未提交，请核对费率、滑点、余额及 SwapRouter02 地址"
+                : "兑换未提交，请核对滑点、余额及 Router 兼容性") +
+            " · " +
+            (isError(e, "CALL_EXCEPTION")
+              ? e.reason || e.shortMessage
+              : e instanceof Error
+                ? e.message
+                : "请求失败"
+            ).slice(0, 180),
       );
     } finally {
       lock(false);
@@ -864,9 +859,10 @@ function Exchange({ routerPrefix }: { routerPrefix: string }) {
                   : problem || (approve ? "预览授权" : "预览兑换")}
           </button>
         </fieldset>
-        <div role="status">
-          {message && <p>{message}</p>}
-          {hash && <code>{hash}</code>}
+        <div>
+          {message && <p role="status">{message}</p>}
+          <TransactionStatus check={check} />
+          {check && <code className="mt-2 block break-all text-xs">{check.hash}</code>}
         </div>
       </article>
       {modal === "router" && (
@@ -875,7 +871,7 @@ function Exchange({ routerPrefix }: { routerPrefix: string }) {
           <RouterSettings list={list} value={choice} close={close} save={next => {
             setChoices({ ...choices, [routerKey]: next });
             notify("");
-            setHash("");
+            clear("swap");
             if (routerPrefix) {
               try {
                 localStorage.setItem(routerPrefix + routerKey, JSON.stringify(next));
@@ -963,4 +959,3 @@ function Exchange({ routerPrefix }: { routerPrefix: string }) {
     </div>
   );
 }
-

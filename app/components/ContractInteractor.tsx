@@ -40,6 +40,7 @@ import {
   simulateAndSendContractTransaction,
 } from "./contract-interaction-utils";
 
+import { TransactionStatus, useTransactionChecks } from "./TransactionStatus";
 import AbiFileImport from "./AbiFileImport";
 import { loadSavedAbis, upsertSavedAbiByName, type SavedAbi } from "./abi-manager-utils";
 
@@ -143,7 +144,11 @@ const ContractInteractor = () => {
   const [chainId, setChainId] = useState<number | null>(null);
   const [errorMessages, setErrorMessages] = useState<Record<string, string>>({});
   const [resultOutputs, setResultOutputs] = useState<Record<string, string>>({});
-  const [txHashes, setTxHashes] = useState<Record<string, string>>({});
+  const { checks, track, clear } = useTransactionChecks();
+  const checkKey = (signature: string) => JSON.stringify([
+    sharedChainId, sharedAccount, signature,
+    signature === QUICK_APPROVAL_SIGNATURE ? "" : addressInput.trim().toLowerCase(),
+  ]);
   const [loadingSignatures, setLoadingSignatures] = useState<Record<string, boolean>>({});
   const [copyMessage, setCopyMessage] = useState("");
   const [customTokenStore, setCustomTokenStore] = useState<
@@ -156,7 +161,6 @@ const ContractInteractor = () => {
     Record<string, Erc20ApprovalInputState>
   >({});
   const [approvalMessages, setApprovalMessages] = useState<Record<string, string>>({});
-  const [approvalHashes, setApprovalHashes] = useState<Record<string, string>>({});
   const [approvingSignatures, setApprovingSignatures] = useState<
     Record<string, boolean>
   >({});
@@ -377,14 +381,13 @@ const ContractInteractor = () => {
     setPayableValues({});
     setErrorMessages({});
     setResultOutputs({});
-    setTxHashes({});
     window.dispatchEvent(new Event("chainbox:abi-change"));
   };
 
   const resetOutputs = (signature: string) => {
     setErrorMessages((prev) => ({ ...prev, [signature]: "" }));
     setResultOutputs((prev) => ({ ...prev, [signature]: "" }));
-    setTxHashes((prev) => ({ ...prev, [signature]: "" }));
+    clear(checkKey(signature));
     setLoadingSignatures((prev) => ({ ...prev, [signature]: false }));
   };
 
@@ -468,10 +471,8 @@ const ContractInteractor = () => {
   const setApprovalFeedback = (
     signature: string,
     message: string,
-    txHash = "",
   ) => {
     setApprovalMessages((prev) => ({ ...prev, [signature]: message }));
-    setApprovalHashes((prev) => ({ ...prev, [signature]: txHash }));
   };
 
   const handleSelectApprovalToken = (value: string) => {
@@ -596,9 +597,10 @@ const ContractInteractor = () => {
   };
 
   const handleApproveErc20Token = async (signature: string) => {
-    if (approvingSignatures[signature]) {
+    if (approvingSignatures[signature] || checks[checkKey(signature)]?.kind === "waiting") {
       return;
     }
+    clear(checkKey(signature));
     setApprovalFeedback(signature, "");
     if (!provider) {
       setApprovalFeedback(signature, "请先连接钱包");
@@ -645,9 +647,7 @@ const ContractInteractor = () => {
           throw new Error("代币合约的 approve 返回 false");
         }
       });
-      setApprovalFeedback(signature, "授权交易已发送，等待链上确认...", tx.hash);
-      await tx.wait();
-      setApprovalFeedback(signature, "授权已确认，可以继续调用目标函数", tx.hash);
+      await track(checkKey(signature), tx, "授权交易", selectedApprovalToken.symbol + " 授权交易成功");
     } catch (err) {
       setApprovalFeedback(
         signature,
@@ -727,7 +727,7 @@ const ContractInteractor = () => {
   };
 
   const handleSend = async (fnInfo: FunctionInfo) => {
-    if (loadingSignatures[fnInfo.signature]) {
+    if (loadingSignatures[fnInfo.signature] || checks[checkKey(fnInfo.signature)]?.kind === "waiting") {
       return;
     }
     resetOutputs(fnInfo.signature);
@@ -773,7 +773,7 @@ const ContractInteractor = () => {
           : item,
       );
       const tx = await simulateAndSendContractTransaction(fn, txArgs);
-      setTxHashes((prev) => ({ ...prev, [fnInfo.signature]: tx.hash }));
+      await track(checkKey(fnInfo.signature), tx, "交易", "交易成功");
     } catch (err) {
       setFunctionError(
         fnInfo.signature,
@@ -869,9 +869,10 @@ const ContractInteractor = () => {
   const renderErc20ApprovalPanel = () => {
     const signature = QUICK_APPROVAL_SIGNATURE;
     const approvalInput = getApprovalInput(signature);
-    const isApproving = Boolean(approvingSignatures[signature]);
+    const check = checks[checkKey(signature)];
+    const isApproving = Boolean(approvingSignatures[signature]) || check?.kind === "waiting";
     const approvalMessage = approvalMessages[signature] ?? "";
-    const approvalHash = approvalHashes[signature] ?? "";
+    const approvalHash = check?.hash;
     const tokenSelectValue = selectedApprovalToken?.address ?? "";
     const tokenCount = erc20TokenOptions.length;
     const hasPresetApprovalTokens =
@@ -1065,15 +1066,12 @@ const ContractInteractor = () => {
           )}
         </div>
 
+        <TransactionStatus check={check} />
         {(approvalMessage || approvalHash) && (
           <div className="mt-4 grid gap-2">
             {approvalMessage && (
               <div
-                className={`rounded-xl border px-3 py-2 text-sm ${
-                  approvalMessage.includes("失败")
-                    ? "border-rose-100 bg-rose-50 text-rose-700"
-                    : "border-emerald-100 bg-emerald-50 text-emerald-700"
-                }`}
+                className="rounded-xl border border-rose-100 bg-rose-50 px-3 py-2 text-sm text-rose-700"
               >
                 {approvalMessage}
               </div>
@@ -1287,7 +1285,7 @@ const ContractInteractor = () => {
                     const isFunctionLoading = Boolean(loadingSignatures[item.signature]);
                     const errorMessage = errorMessages[item.signature] ?? "";
                     const resultOutput = resultOutputs[item.signature] ?? "";
-                    const txHash = txHashes[item.signature] ?? "";
+                    const txHash = checks[checkKey(item.signature)]?.hash;
                     return (
                       <div key={item.signature} className="space-y-3">
                         <button
@@ -1420,10 +1418,11 @@ const ContractInteractor = () => {
                 <div className="grid gap-3 md:grid-cols-2">
                   {writeFunctions.map((item) => {
                     const isExpanded = Boolean(expandedSignatures[item.signature]);
-                    const isFunctionLoading = Boolean(loadingSignatures[item.signature]);
+                    const check = checks[checkKey(item.signature)];
+                    const isFunctionLoading = Boolean(loadingSignatures[item.signature]) || check?.kind === "waiting";
                     const errorMessage = errorMessages[item.signature] ?? "";
                     const resultOutput = resultOutputs[item.signature] ?? "";
-                    const txHash = txHashes[item.signature] ?? "";
+                    const txHash = check?.hash;
                     const calldataPreview = getCalldataPreview(item);
                     return (
                       <div key={item.signature} className="space-y-3">
@@ -1540,6 +1539,7 @@ const ContractInteractor = () => {
                               </div>
                             )}
 
+                            <TransactionStatus check={check} />
                             {(txHash || resultOutput) && (
                               <div className="mt-4 grid gap-4">
                                 {txHash && (
