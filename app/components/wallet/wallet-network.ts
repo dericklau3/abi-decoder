@@ -12,5 +12,9 @@ export function getWalletNetwork(chainId: number, chain?: ChainMetadata) {
 }
 
 export function createWalletProvider(transport: Eip1193Provider, network: ReturnType<typeof getWalletNetwork>) {
-  return new BrowserProvider(transport, { chainId: network.chainId, name: network.name });
+  // tx.wait checks the receipt again on new blocks. Keep fast chains responsive
+  // without changing confirmation depth or starting a second receipt poller.
+  const { chainId, name } = network;
+  const pollingInterval = chainId === 56 || chainId === 97 ? 750 : 1500;
+  return new BrowserProvider(transport, { chainId, name }, { pollingInterval });
 }

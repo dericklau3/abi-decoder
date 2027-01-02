@@ -11,6 +11,15 @@ describe("wallet networks", () => {
     expect(getWalletNetwork(123, { id: 1, name: "Ethereum", nativeCurrency: { symbol: "ETH" } }).name).toBe("Chain #123");
   });
 
+  test("uses shorter block polling for BSC mainnet and testnet", () => {
+    const transport = { request: async () => { throw new Error("unexpected RPC"); } };
+    for (const [chainId, interval] of [[56, 750], [97, 750], [1, 1500], [123456789, 1500]]) {
+      const provider = createWalletProvider(transport, getWalletNetwork(chainId));
+      expect(provider.pollingInterval).toBe(interval);
+      provider.destroy();
+    }
+  });
+
   test("reads and signs on the wallet's unlisted network", async () => {
     const requests: string[] = [];
     const transport = { request: async ({ method }: { method: string }) => {
