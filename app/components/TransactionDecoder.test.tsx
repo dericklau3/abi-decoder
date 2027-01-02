@@ -520,7 +520,7 @@ describe("TransactionDecoder", () => {
       globalThis.IS_REACT_ACT_ENVIRONMENT = previousActEnvironment;
     }
     const options = container.querySelectorAll("option").map((option) => option.textContent);
-    for (const name of ["ERC20", "ERC721", "UniswapV2Router", "UniswapV3Router"]) {
+    for (const name of ["ERC20", "ERC721", "UniswapV2Router", "UniswapV3Router", "UniswapV2Pair", "UniswapV3Pool", "PancakeV3Pool"]) {
       expect(options).toContain(name);
     }
   });

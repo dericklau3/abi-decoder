@@ -129,6 +129,104 @@ const uniswapV3Router = parseAbi([
   "function checkOracleSlippage(bytes path, uint24 maximumTickDivergence, uint32 secondsAgo) view",
 ]);
 
+// Uniswap/v2-core: IUniswapV2Pair (including the LP token and permit).
+const uniswapV2Pair = parseAbi([
+  "constructor()",
+  "event Approval(address indexed owner, address indexed spender, uint256 value)",
+  "event Transfer(address indexed from, address indexed to, uint256 value)",
+  "function name() pure returns (string)",
+  "function symbol() pure returns (string)",
+  "function decimals() pure returns (uint8)",
+  "function totalSupply() view returns (uint256)",
+  "function balanceOf(address owner) view returns (uint256)",
+  "function allowance(address owner, address spender) view returns (uint256)",
+  "function approve(address spender, uint256 value) returns (bool)",
+  "function transfer(address to, uint256 value) returns (bool)",
+  "function transferFrom(address from, address to, uint256 value) returns (bool)",
+  "function DOMAIN_SEPARATOR() view returns (bytes32)",
+  "function PERMIT_TYPEHASH() pure returns (bytes32)",
+  "function nonces(address owner) view returns (uint256)",
+  "function permit(address owner, address spender, uint256 value, uint256 deadline, uint8 v, bytes32 r, bytes32 s)",
+  "event Mint(address indexed sender, uint256 amount0, uint256 amount1)",
+  "event Burn(address indexed sender, uint256 amount0, uint256 amount1, address indexed to)",
+  "event Swap(address indexed sender, uint256 amount0In, uint256 amount1In, uint256 amount0Out, uint256 amount1Out, address indexed to)",
+  "event Sync(uint112 reserve0, uint112 reserve1)",
+  "function MINIMUM_LIQUIDITY() pure returns (uint256)",
+  "function factory() view returns (address)",
+  "function token0() view returns (address)",
+  "function token1() view returns (address)",
+  "function getReserves() view returns (uint112 reserve0, uint112 reserve1, uint32 blockTimestampLast)",
+  "function price0CumulativeLast() view returns (uint256)",
+  "function price1CumulativeLast() view returns (uint256)",
+  "function kLast() view returns (uint256)",
+  "function mint(address to) returns (uint256 liquidity)",
+  "function burn(address to) returns (uint256 amount0, uint256 amount1)",
+  "function swap(uint256 amount0Out, uint256 amount1Out, address to, bytes data)",
+  "function skim(address to)",
+  "function sync()",
+  "function initialize(address token0_, address token1_)",
+]);
+
+// Uniswap/v3-core and pancakeswap/pancake-v3-contracts share these pool interfaces.
+const commonV3Pool = parseAbi([
+  "constructor()",
+  "function factory() view returns (address)",
+  "function token0() view returns (address)",
+  "function token1() view returns (address)",
+  "function fee() view returns (uint24)",
+  "function tickSpacing() view returns (int24)",
+  "function maxLiquidityPerTick() view returns (uint128)",
+  "function feeGrowthGlobal0X128() view returns (uint256)",
+  "function feeGrowthGlobal1X128() view returns (uint256)",
+  "function protocolFees() view returns (uint128 token0, uint128 token1)",
+  "function liquidity() view returns (uint128)",
+  "function ticks(int24 tick) view returns (uint128 liquidityGross, int128 liquidityNet, uint256 feeGrowthOutside0X128, uint256 feeGrowthOutside1X128, int56 tickCumulativeOutside, uint160 secondsPerLiquidityOutsideX128, uint32 secondsOutside, bool initialized)",
+  "function tickBitmap(int16 wordPosition) view returns (uint256)",
+  "function positions(bytes32 key) view returns (uint128 _liquidity, uint256 feeGrowthInside0LastX128, uint256 feeGrowthInside1LastX128, uint128 tokensOwed0, uint128 tokensOwed1)",
+  "function observations(uint256 index) view returns (uint32 blockTimestamp, int56 tickCumulative, uint160 secondsPerLiquidityCumulativeX128, bool initialized)",
+  "function observe(uint32[] secondsAgos) view returns (int56[] tickCumulatives, uint160[] secondsPerLiquidityCumulativeX128s)",
+  "function snapshotCumulativesInside(int24 tickLower, int24 tickUpper) view returns (int56 tickCumulativeInside, uint160 secondsPerLiquidityInsideX128, uint32 secondsInside)",
+  "function initialize(uint160 sqrtPriceX96)",
+  "function mint(address recipient, int24 tickLower, int24 tickUpper, uint128 amount, bytes data) returns (uint256 amount0, uint256 amount1)",
+  "function collect(address recipient, int24 tickLower, int24 tickUpper, uint128 amount0Requested, uint128 amount1Requested) returns (uint128 amount0, uint128 amount1)",
+  "function burn(int24 tickLower, int24 tickUpper, uint128 amount) returns (uint256 amount0, uint256 amount1)",
+  "function swap(address recipient, bool zeroForOne, int256 amountSpecified, uint160 sqrtPriceLimitX96, bytes data) returns (int256 amount0, int256 amount1)",
+  "function flash(address recipient, uint256 amount0, uint256 amount1, bytes data)",
+  "function increaseObservationCardinalityNext(uint16 observationCardinalityNext)",
+  "function collectProtocol(address recipient, uint128 amount0Requested, uint128 amount1Requested) returns (uint128 amount0, uint128 amount1)",
+  "event Initialize(uint160 sqrtPriceX96, int24 tick)",
+  "event Mint(address sender, address indexed owner, int24 indexed tickLower, int24 indexed tickUpper, uint128 amount, uint256 amount0, uint256 amount1)",
+  "event Collect(address indexed owner, address recipient, int24 indexed tickLower, int24 indexed tickUpper, uint128 amount0, uint128 amount1)",
+  "event Burn(address indexed owner, int24 indexed tickLower, int24 indexed tickUpper, uint128 amount, uint256 amount0, uint256 amount1)",
+  "event Flash(address indexed sender, address indexed recipient, uint256 amount0, uint256 amount1, uint256 paid0, uint256 paid1)",
+  "event IncreaseObservationCardinalityNext(uint16 observationCardinalityNextOld, uint16 observationCardinalityNextNew)",
+  "event CollectProtocol(address indexed sender, address indexed recipient, uint128 amount0, uint128 amount1)",
+]);
+
+// slot0, protocol fees and Swap have different ABI types on the two protocols.
+const uniswapV3Pool = [
+  ...commonV3Pool,
+  ...parseAbi([
+    "function slot0() view returns (uint160 sqrtPriceX96, int24 tick, uint16 observationIndex, uint16 observationCardinality, uint16 observationCardinalityNext, uint8 feeProtocol, bool unlocked)",
+    "function setFeeProtocol(uint8 feeProtocol0, uint8 feeProtocol1)",
+    "event Swap(address indexed sender, address indexed recipient, int256 amount0, int256 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick)",
+    "event SetFeeProtocol(uint8 feeProtocol0Old, uint8 feeProtocol1Old, uint8 feeProtocol0New, uint8 feeProtocol1New)",
+  ]),
+];
+
+const pancakeV3Pool = [
+  ...commonV3Pool,
+  ...parseAbi([
+    "function slot0() view returns (uint160 sqrtPriceX96, int24 tick, uint16 observationIndex, uint16 observationCardinality, uint16 observationCardinalityNext, uint32 feeProtocol, bool unlocked)",
+    "function setFeeProtocol(uint32 feeProtocol0, uint32 feeProtocol1)",
+    "function setLmPool(address lmPool)",
+    "event Swap(address indexed sender, address indexed recipient, int256 amount0, int256 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick, uint128 protocolFeesToken0, uint128 protocolFeesToken1)",
+    "event SetFeeProtocol(uint32 feeProtocol0Old, uint32 feeProtocol1Old, uint32 feeProtocol0New, uint32 feeProtocol1New)",
+    "function lmPool() view returns (address)",
+    "event SetLmPoolEvent(address addr)",
+  ]),
+];
+
 const receive = { type: "receive", stateMutability: "payable" } as const;
 
 export const legacyUniswapV3RouterAbi = JSON.stringify([...legacyUniswapV3Router, receive], null, 2);
@@ -138,4 +236,7 @@ export const defaultAbis = [
   { name: "ERC721", abi: JSON.stringify(erc721, null, 2) },
   { name: "UniswapV2Router", abi: JSON.stringify([...uniswapV2Router, receive], null, 2) },
   { name: "UniswapV3Router", abi: JSON.stringify([...uniswapV3Router, receive], null, 2) },
+  { name: "UniswapV2Pair", abi: JSON.stringify(uniswapV2Pair, null, 2) },
+  { name: "UniswapV3Pool", abi: JSON.stringify(uniswapV3Pool, null, 2) },
+  { name: "PancakeV3Pool", abi: JSON.stringify(pancakeV3Pool, null, 2) },
 ];

@@ -86,9 +86,9 @@ describe("default ABI migration", () => {
       setItem: (key: string, value: string) => { data.set(key, value); },
     };
   };
-  const names = ["ERC20", "ERC721", "UniswapV2Router", "UniswapV3Router"];
+  const names = ["ERC20", "ERC721", "UniswapV2Router", "UniswapV3Router", "UniswapV2Pair", "UniswapV3Pool", "PancakeV3Pool"];
 
-  test("seeds four valid JSON ABIs and known selectors", () => {
+  test("seeds valid JSON ABIs and known selectors", () => {
     const list = loadSavedAbis(makeStorage());
     expect(list.map((item) => item.name)).toEqual(names);
     const [erc20, erc721, v2, v3] = list.map((item) => new Interface(JSON.parse(item.abi)));
@@ -108,13 +108,44 @@ describe("default ABI migration", () => {
     expect(v3.getFunction("exactInputSingle((address,address,uint24,address,uint256,uint256,uint256,uint160))")).toBeNull();
   });
 
+  test("pair and pool ABIs expose the correct protocol-specific functions and events", () => {
+    const [pair, uni, cake] = loadSavedAbis(makeStorage()).slice(4).map(item => new Interface(item.abi));
+    expect(pair.getFunction("getReserves")?.selector).toBe("0x0902f1ac");
+    expect(pair.getFunction("swap")?.selector).toBe("0x022c0d9f");
+    expect(pair.getEvent("Sync")?.inputs.map(input => input.type)).toEqual(["uint112", "uint112"]);
+    for (const pool of [uni, cake]) {
+      expect(pool.getFunction("swap")?.selector).toBe("0x128acb08");
+      expect(pool.getFunction("slot0")?.selector).toBe("0x3850c7bd");
+    }
+    expect(uni.getFunction("slot0")?.outputs[5].type).toBe("uint8");
+    expect(cake.getFunction("slot0")?.outputs[5].type).toBe("uint32");
+    expect(uni.getEvent("Swap")?.inputs.length).toBe(7);
+    expect(cake.getEvent("Swap")?.inputs.length).toBe(9);
+    expect(cake.getFunction("setLmPool(address)")).not.toBeNull();
+    expect(cake.getFunction("lmPool")?.outputs[0].type).toBe("address");
+    expect(cake.getEvent("SetLmPoolEvent")).not.toBeNull();
+  });
+
+  test("adds the three pools once to an existing four-ABI installation", () => {
+    const original = loadSavedAbis(makeStorage()).slice(0, 4);
+    const storage = makeStorage({
+      abiList: JSON.stringify(original),
+      currentAbi: original[2].abi,
+      "chainbox:default-abis:v2": "1",
+    });
+    const upgraded = loadSavedAbis(storage);
+    expect(upgraded.map(item => item.name)).toEqual([...names.slice(4), ...names.slice(0, 4)]);
+    expect(storage.getItem("currentAbi")).toBe(original[2].abi);
+    expect(loadSavedAbis(storage)).toEqual(upgraded);
+  });
+
   test("preserves existing ABI names, content and current selection", () => {
     const old = [{ name: "ERC20", abi: "[]" }, { name: "Vault", abi: "[{}]" }];
     const storage = makeStorage({ abiList: JSON.stringify(old), currentAbi: "[{}]" });
     const list = loadSavedAbis(storage);
     expect(list.filter((item) => item.name === "ERC20")).toEqual([old[0]]);
     expect(list.slice(-2)).toEqual(old);
-    expect(list.length).toBe(5);
+    expect(list.length).toBe(names.length + 1);
     expect(storage.getItem("currentAbi")).toBe("[{}]");
     expect(loadSavedAbis(storage)).toEqual(list);
   });
@@ -127,14 +158,14 @@ describe("default ABI migration", () => {
     expect(loadSavedAbis(storage)).toEqual([original[1], ...list]);
   });
 
-  test("protects all four defaults but permits deleting custom ABIs", () => {
+  test("protects all defaults but permits deleting custom ABIs", () => {
     const list = [...loadSavedAbis(makeStorage()), { name: "Vault", abi: "[]" }];
     for (let index = 0; index < names.length; index += 1) {
       expect(isDefaultAbiName(list[index].name)).toBe(true);
       expect(deleteSavedAbi(list, index)).toBe(list);
     }
     expect(isDefaultAbiName("Vault")).toBe(false);
-    expect(deleteSavedAbi(list, 4)).toEqual(list.slice(0, 4));
+    expect(deleteSavedAbi(list, names.length)).toEqual(list.slice(0, names.length));
     expect(deleteSavedAbi(list, -1)).toBe(list);
     expect(isDefaultAbiName(" ERC20 ")).toBe(true);
   });
@@ -147,11 +178,11 @@ describe("default ABI migration", () => {
       "chainbox:default-abis:v1": "1",
     });
     const list = loadSavedAbis(storage);
-    expect(list.length).toBe(5);
+    expect(list.length).toBe(names.length + 1);
     const router = list.find((item) => item.name === "UniswapV3Router")!;
     expect(new Interface(router.abi).getFunction("exactInputSingle")?.selector).toBe("0x04e45aaf");
     expect(storage.getItem("currentAbi")).toBe(router.abi);
-    expect(list[4]).toEqual({ name: "Vault", abi: "[]" });
+    expect(list[names.length]).toEqual({ name: "Vault", abi: "[]" });
     expect(loadSavedAbis(storage)).toEqual(list);
   });
 

@@ -70,7 +70,7 @@ export const deleteSavedAbi = (savedAbis: SavedAbi[], index: number): SavedAbi[]
 const ABI_LIST_KEY = "abiList";
 const ROUTER02_MIGRATED_KEY = "chainbox:default-abis:v2";
 
-// Ensure every browser always has all four default ABI names. Preserve existing
+// Ensure every browser always has all default ABI names. Preserve existing
 // ABI content and custom entries, including edits to the built-in definitions.
 export const loadSavedAbis = (
   storage: Pick<Storage, "getItem" | "setItem">,
