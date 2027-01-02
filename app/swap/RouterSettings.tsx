@@ -37,14 +37,6 @@ export function RouterSettings({ list, value, save, close }: {
   const [address, setAddress] = useState(value.address);
   const [preset, setPreset] = useState(() => selectedPreset(list, value));
   const [open, expand] = useState(false);
-  const [search, filter] = useState("");
-  const options = list.filter(item =>
-    (item.name + " " + item.address).toLowerCase().includes(search.trim().toLowerCase()),
-  );
-  function toggle(next: boolean) {
-    expand(next);
-    filter("");
-  }
   return (
     <>
       {preset && (
@@ -57,26 +49,23 @@ export function RouterSettings({ list, value, save, close }: {
             <div onKeyDown={event => {
               if (open && event.key === "Escape") {
                 event.preventDefault();
-                toggle(false);
+                expand(false);
               }
             }}>
-              <button className="sw-row sw-pick" aria-expanded={open} onClick={() => toggle(!open)}>
+              <button className="sw-row sw-pick" aria-expanded={open} onClick={() => expand(!open)}>
                 {preset.name}<span>{open ? "⌃" : "⌄"}</span>
               </button>
               {open ? (
                 <div className="sw-menu">
-                  <input autoFocus type="search" placeholder="搜索名称或合约地址"
-                    value={search} onChange={e => filter(e.target.value)} />
                   <div>
-                    {options.map(item => (
+                    {list.map(item => (
                       <button key={item.address} title={item.address}
                         aria-pressed={item.address === preset.address}
-                        onClick={() => { setPreset(item); toggle(false); }}>
+                        onClick={() => { setPreset(item); expand(false); }}>
                         {item.name} {item.address === preset.address && "✓"}
                         <small>{item.address.slice(0, 10)}…{item.address.slice(-8)}</small>
                       </button>
                     ))}
-                    {!options.length && <p>未找到匹配的 Router</p>}
                   </div>
                 </div>
               ) : <code>{preset.address}</code>}
@@ -87,7 +76,7 @@ export function RouterSettings({ list, value, save, close }: {
       <div className="sw-mode" data-active={custom}>
         <label>
           <input type="radio" name="router" checked={custom}
-            onChange={() => { setCustom(true); toggle(false); }} />
+            onChange={() => { setCustom(true); expand(false); }} />
           自定义地址
           {value.address && <small>已保存</small>}
         </label>
