@@ -202,11 +202,27 @@ function Options({
     </>
   );
 }
-export default function Swap() {
-  const { chainId, account } = useWallet();
-  return <Exchange key={String(chainId) + account} />;
+function valid(s: string) {
+  return /^0x[0-9a-f]{40}$/i.test(s) && isAddress(s) && !/^0x0{40}$/.test(s);
 }
-function Exchange() {
+
+function loadRouter(prefix: string, version: "V2" | "V3") {
+  if (!prefix) return "";
+  try {
+    const saved = localStorage.getItem(prefix + version);
+    return saved && valid(saved) ? saved : "";
+  } catch {
+    return "";
+  }
+}
+
+export default function Swap() {
+  const { chainId, networkName, account } = useWallet();
+  const routerPrefix =
+    chainId === null ? "" : `abi-decoder:swap:${networkName}:${chainId}:router:`;
+  return <Exchange key={routerPrefix + account} routerPrefix={routerPrefix} />;
+}
+function Exchange({ routerPrefix }: { routerPrefix: string }) {
   const { provider, chainId, account, nativeCurrencySymbol, openWalletModal } =
     useWallet();
   const chain = chainId ?? 1;
@@ -239,7 +255,22 @@ function Exchange() {
     !v2Preset && v3Networks[chain] ? "V3" : "V2",
   );
   const v3 = protocol === "V3";
-  const [custom, setCustom] = useState({ V2: "", V3: "" });
+  const [custom, setCustom] = useState(() => ({
+    V2: loadRouter(routerPrefix, "V2"),
+    V3: loadRouter(routerPrefix, "V3"),
+  }));
+
+  function updateRouter(key: keyof typeof custom, value: string) {
+    setCustom({ ...custom, [key]: value });
+    if (!routerPrefix) return;
+    try {
+      if (!value) localStorage.removeItem(routerPrefix + key);
+      else if (valid(value)) localStorage.setItem(routerPrefix + key, value);
+    } catch {
+      // 浏览器禁用存储时仍可在当前页面使用自定义地址。
+    }
+  }
+
   const [modal, show] = useState<"from" | "to" | "options" | "preview" | null>(
     null,
   );
@@ -251,8 +282,6 @@ function Exchange() {
   const routerKey = v3 ? "V3" : "V2";
   const preset = (v3 ? network?.router : routers[chain]) || "";
   const routerInput = custom[routerKey] || preset;
-  const valid = (s: string) =>
-    /^0x[0-9a-f]{40}$/i.test(s) && isAddress(s) && !/^0x0{40}$/.test(s);
   const configError = !valid(routerInput) ? "请输入有效的 Router 地址" : "";
   const router = configError ? "" : routerInput;
   function addressInput(
@@ -270,14 +299,12 @@ function Exchange() {
           placeholder={fallback || "请输入合约地址"}
           title={custom[key] || fallback}
           aria-invalid={!!custom[key] && !valid(custom[key])}
-          onChange={(e) =>
-            setCustom({ ...custom, [key]: e.target.value.trim() })
-          }
+          onChange={(e) => updateRouter(key, e.target.value.trim())}
         />
         {custom[key] && (
           <button
             type="button"
-            onClick={() => setCustom({ ...custom, [key]: "" })}
+            onClick={() => updateRouter(key, "")}
           >
             {fallback ? "恢复默认" : "清空"}
           </button>
