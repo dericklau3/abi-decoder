@@ -28,6 +28,7 @@ import "./swap.css";
 const routers: Record<number, string> = {
   1: "0x7a250d5630B4cF539739dF2C5dAcb4c659F2488D",
   11155111: "0xeE567Fe1712Faf6149d80dA1E6934E354124CfE3",
+  97: "0xD99D1c33F9fC3444f8101754aBC46c52416550D1",
   56: "0x10ed43c718714eb63d5aa57b78b54704e256024e",
 };
 const short = (s: string) => s.slice(0, 6) + "…" + s.slice(-4);
@@ -223,11 +224,17 @@ export default function Swap() {
   return <Exchange key={routerPrefix + account} routerPrefix={routerPrefix} />;
 }
 function Exchange({ routerPrefix }: { routerPrefix: string }) {
-  const { provider, chainId, account, nativeCurrencySymbol, openWalletModal } =
-    useWallet();
+  const {
+    provider,
+    chainId,
+    networkName,
+    account,
+    nativeCurrencySymbol,
+    openWalletModal,
+  } = useWallet();
   const chain = chainId ?? 1;
   const v2Preset = routers[chain]
-    ? chain === 56
+    ? chain === 56 || chain === 97
       ? "PancakeSwap V2"
       : "Uniswap V2"
     : "";
@@ -291,12 +298,13 @@ function Exchange({ routerPrefix }: { routerPrefix: string }) {
   ) {
     return (
       <label className="sw-address">
-        <span>{label}</span>
+        <span>{networkName ? `${networkName} · ${label}` : label}</span>
         <input
           autoComplete="off"
           spellCheck={false}
-          value={custom[key]}
-          placeholder={fallback || "请输入合约地址"}
+          value={custom[key] || fallback}
+          placeholder="请输入合约地址"
+          onFocus={(e) => e.currentTarget.select()}
           title={custom[key] || fallback}
           aria-invalid={!!custom[key] && !valid(custom[key])}
           onChange={(e) => updateRouter(key, e.target.value.trim())}
@@ -739,7 +747,7 @@ function Exchange({ routerPrefix }: { routerPrefix: string }) {
           <div className="sw-addresses">
             {addressInput(
               routerKey,
-              v3 ? "SwapRouter02" : v2Preset || "V2 Router",
+              v3 ? "V3 SwapRouter02" : v2Preset || "V2 Router",
               preset,
             )}
             {configError ? (

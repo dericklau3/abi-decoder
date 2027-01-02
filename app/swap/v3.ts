@@ -20,6 +20,9 @@ export const v3Networks: Partial<Record<number, typeof ethereum>> = {
   56: {
     router: "0xB971eF87ede563556b2ED4b1C0b0019111Dd85d2",
   },
+  97: {
+    router: "0x9a489505a00cE272eAa5e07Dba6491314CaE3796",
+  },
   8453: {
     router: "0x2626664c2603336E57B271c5C0b26F421741e481",
   },
